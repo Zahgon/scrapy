@@ -1,8 +1,3 @@
-"""
-Spider Middleware manager
-
-See documentation in docs/topics/spider-middleware.rst
-"""
 
 from __future__ import annotations
 
@@ -78,24 +73,7 @@ class SpiderMiddlewareManager(MiddlewareManager):
         response: Response,
         request: Request,
     ) -> Iterable[_T] | AsyncIterator[_T]:
-        for method in self.methods["process_spider_input"]:
-            assert method is not None
-            try:
-                if method in self._mw_methods_requiring_spider:
-                    result = method(response=response, spider=self._spider)
-                else:
-                    result = method(response=response)
-                if result is not None:
-                    msg = (
-                        f"{global_object_name(method)} must return None "
-                        f"or raise an exception, got {type(result)}"
-                    )
-                    raise _InvalidOutput(msg)
-            except _InvalidOutput:
-                raise
-            except Exception:
-                return await scrape_func(Failure(), request)
-        return await scrape_func(response, request)
+        pass
 
     async def _evaluate_iterable(
         self,
@@ -104,14 +82,7 @@ class SpiderMiddlewareManager(MiddlewareManager):
         exception_processor_index: int,
         recover_to: MutableAsyncChain[_T],
     ) -> AsyncIterator[_T]:
-        try:
-            async for r in iterable:
-                yield r
-        except Exception as ex:
-            exception_result: MutableAsyncChain[_T] = self._process_spider_exception(
-                response, ex, exception_processor_index
-            )
-            recover_to.extend(exception_result)
+        pass
 
     def _process_spider_exception(
         self,
@@ -119,35 +90,7 @@ class SpiderMiddlewareManager(MiddlewareManager):
         exception: Exception,
         start_index: int = 0,
     ) -> MutableAsyncChain[_T]:
-        # don't handle _InvalidOutput exception
-        if isinstance(exception, _InvalidOutput):
-            raise exception
-        method_list = islice(
-            self.methods["process_spider_exception"], start_index, None
-        )
-        for method_index, method in enumerate(method_list, start=start_index):
-            if method is None:
-                continue
-            if method in self._mw_methods_requiring_spider:
-                result = method(
-                    response=response, exception=exception, spider=self._spider
-                )
-            else:
-                result = method(response=response, exception=exception)
-            if isinstance(result, (Iterable, AsyncIterator)):
-                # stop exception handling by handing control over to the
-                # process_spider_output chain if an iterable has been returned
-                if isinstance(result, Iterable):
-                    result = as_async_generator(result)
-                return self._process_spider_output(response, result, method_index + 1)
-            if result is None:
-                continue
-            msg = (
-                f"{global_object_name(method)} must return None "
-                f"or an iterable, got {type(result)}"
-            )
-            raise _InvalidOutput(msg)
-        raise exception
+        pass
 
     def _process_spider_output(
         self,
@@ -155,29 +98,12 @@ class SpiderMiddlewareManager(MiddlewareManager):
         result: AsyncIterator[_T],
         start_index: int = 0,
     ) -> MutableAsyncChain[_T]:
-        # items in this iterable do not need to go through the process_spider_output
-        # chain, they went through it already from the process_spider_exception method
-        recovered: MutableAsyncChain[_T] = MutableAsyncChain()
-        method_list = islice(self.methods["process_spider_output"], start_index, None)
-        for method_index, method in enumerate(method_list, start=start_index):
-            if method is None:
-                continue
-            if method in self._mw_methods_requiring_spider:
-                result = method(response=response, result=result, spider=self._spider)
-            else:
-                result = method(response=response, result=result)
-            result = self._evaluate_iterable(
-                response, result, method_index + 1, recovered
-            )
-        return MutableAsyncChain(result, recovered)
+        pass
 
     async def _process_callback_output(
         self, response: Response, result: AsyncIterator[_T]
     ) -> MutableAsyncChain[_T]:
-        recovered: MutableAsyncChain[_T] = MutableAsyncChain()
-        result = self._evaluate_iterable(response, result, 0, recovered)
-        result = self._process_spider_output(response, result)
-        return MutableAsyncChain(result, recovered)
+        pass
 
     def scrape_response(
         self,
@@ -189,22 +115,7 @@ class SpiderMiddlewareManager(MiddlewareManager):
         request: Request,
         spider: Spider,
     ) -> Deferred[MutableAsyncChain[_T]]:  # pragma: no cover
-        warn(
-            "SpiderMiddlewareManager.scrape_response() is deprecated, use scrape_response_async() instead",
-            ScrapyDeprecationWarning,
-            stacklevel=2,
-        )
-
-        @wraps(scrape_func)
-        async def scrape_func_wrapped(
-            response: Response | Failure, request: Request
-        ) -> Iterable[_T] | AsyncIterator[_T]:
-            return await maybe_deferred_to_future(scrape_func(response, request))
-
-        self._set_compat_spider(spider)
-        return deferred_from_coro(
-            self.scrape_response_async(scrape_func_wrapped, response, request)
-        )
+        pass
 
     async def scrape_response_async(
         self,
@@ -212,20 +123,7 @@ class SpiderMiddlewareManager(MiddlewareManager):
         response: Response,
         request: Request,
     ) -> MutableAsyncChain[_T]:
-        if not self.crawler:
-            raise RuntimeError(
-                "scrape_response_async() called on a SpiderMiddlewareManager"
-                " instance created without a crawler."
-            )
-        try:
-            it: Iterable[_T] | AsyncIterator[_T] = await self._process_spider_input(
-                scrape_func, response, request
-            )
-            ait = it if isinstance(it, AsyncIterator) else as_async_generator(it)
-            return await self._process_callback_output(response, ait)
-        except Exception as ex:
-            await _defer_sleep_async()
-            return self._process_spider_exception(response, ex)
+        pass
 
     async def process_start(
         self, spider: Spider | None = None
@@ -246,7 +144,6 @@ class SpiderMiddlewareManager(MiddlewareManager):
         start = self._spider.start()
         return await self._process_chain("process_start", start)
 
-    # This method is only needed until _async compatibility methods are removed.
     @staticmethod
     def _get_process_spider_output(mw: Any) -> Callable[..., Any] | None:
         normal_method: Callable[..., Any] | None = getattr(

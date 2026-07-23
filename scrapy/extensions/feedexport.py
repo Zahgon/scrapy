@@ -1,8 +1,3 @@
-"""
-Feed Exports extension
-
-See documentation in docs/topics/feed-exports.rst
-"""
 
 from __future__ import annotations
 
@@ -37,7 +32,6 @@ from scrapy.utils.python import without_none_values
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryMode
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -48,9 +42,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# Printf-style placeholders (e.g. %(time)s) used to build feed URIs. Any other
-# percent character in a URI (e.g. percent-encoding such as %20 or %23) must be
-# treated as a literal rather than as the start of a placeholder.
 _FEED_URI_PLACEHOLDER_RE = re.compile(
     r"%\([^)]+\)[-+ #0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[diouxXeEfFgGcrsa]"
 )
@@ -80,13 +71,6 @@ UriParamsCallableT: TypeAlias = Callable[
 
 
 class ItemFilter:
-    """
-    This will be used by FeedExporter to decide if an item should be allowed
-    to be exported to a particular feed.
-
-    :param feed_options: feed specific options passed from FeedExporter
-    :type feed_options: dict
-    """
 
     feed_options: dict[str, Any] | None
     item_classes: tuple[type, ...]
@@ -102,21 +86,10 @@ class ItemFilter:
             self.item_classes = ()
 
     def accepts(self, item: Any) -> bool:
-        """
-        Return ``True`` if `item` should be exported or ``False`` otherwise.
-
-        :param item: scraped item which user wants to check if is acceptable
-        :type item: :ref:`Scrapy items <topics-items>`
-        :return: `True` if accepted, `False` otherwise
-        :rtype: bool
-        """
-        if self.item_classes:
-            return isinstance(item, self.item_classes)
-        return True  # accept all items by default
+        pass
 
 
 class _IFeedStorage(Interface):  # type: ignore[misc]  # pragma: no cover
-    # pylint: disable=no-self-argument
 
     def __init__(uri, *, feed_options=None): ...  # type: ignore[no-untyped-def]  # pylint: disable=super-init-not-called
 
@@ -126,7 +99,6 @@ class _IFeedStorage(Interface):  # type: ignore[misc]  # pragma: no cover
 
 
 class FeedStorageProtocol(Protocol):
-    """Protocol that all Feed Storages must follow."""
 
     def __init__(self, uri: str, *, feed_options: dict[str, Any] | None = None):
         """Initialize the storage with the parameters given in the URI and the
@@ -142,11 +114,7 @@ class FeedStorageProtocol(Protocol):
 
 class BlockingFeedStorage(ABC):
     def open(self, spider: Spider) -> IO[bytes]:
-        path = spider.crawler.settings["FEED_TEMPDIR"]
-        if path and not Path(path).is_dir():
-            raise OSError("Not a Directory: " + str(path))
-
-        return NamedTemporaryFile(prefix="feed-", dir=path)
+        pass
 
     def store(self, file: IO[bytes]) -> Deferred[None] | None:
         return deferred_from_coro(run_in_thread(self._store_in_thread, file))
@@ -176,7 +144,7 @@ class StdoutFeedStorage:
             )
 
     def open(self, spider: Spider) -> IO[bytes]:
-        return self._stdout
+        pass
 
     def store(self, file: IO[bytes]) -> Deferred[None] | None:
         pass
@@ -191,10 +159,7 @@ class FileFeedStorage:
         )
 
     def open(self, spider: Spider) -> IO[bytes]:
-        dirname = Path(self.path).parent
-        if dirname and not dirname.exists():
-            dirname.mkdir(parents=True)
-        return Path(self.path).open(self.write_mode)
+        pass
 
     def store(self, file: IO[bytes]) -> Deferred[None] | None:
         file.close()
@@ -266,23 +231,7 @@ class S3FeedStorage(BlockingFeedStorage):
         )
 
     def _store_in_thread(self, file: IO[bytes]) -> None:
-        file.seek(0)
-        try:
-            if self.acl:
-                self.s3_client.upload_fileobj(
-                    Bucket=self.bucketname,
-                    Key=self.keyname,
-                    Fileobj=file,
-                    ExtraArgs={"ACL": self.acl},
-                )
-            else:
-                self.s3_client.upload_fileobj(
-                    Bucket=self.bucketname,
-                    Key=self.keyname,
-                    Fileobj=file,
-                )
-        finally:
-            file.close()
+        pass
 
 
 class GCSFeedStorage(BlockingFeedStorage):
@@ -324,16 +273,7 @@ class GCSFeedStorage(BlockingFeedStorage):
         )
 
     def _store_in_thread(self, file: IO[bytes]) -> None:
-        file.seek(0)
-        try:
-            from google.cloud.storage import Client  # noqa: PLC0415
-
-            client = Client(project=self.project_id)
-            bucket = client.get_bucket(self.bucket_name)
-            blob = bucket.blob(self.blob_name)
-            blob.upload_from_file(file, predefined_acl=self.acl)
-        finally:
-            file.close()
+        pass
 
 
 class FTPFeedStorage(BlockingFeedStorage):
@@ -370,16 +310,7 @@ class FTPFeedStorage(BlockingFeedStorage):
         )
 
     def _store_in_thread(self, file: IO[bytes]) -> None:
-        ftp_store_file(
-            path=self.path,
-            file=file,
-            host=self.host,
-            port=self.port,
-            username=self.username,
-            password=self.password,
-            use_active_mode=self.use_active_mode,
-            overwrite=self.overwrite,
-        )
+        pass
 
 
 class FeedSlot:
@@ -401,20 +332,17 @@ class FeedSlot:
         self.file: IO[bytes] | None = None
         self.exporter: BaseItemExporter | None = None
         self.storage: FeedStorageProtocol = storage
-        # feed params
         self.batch_id: int = batch_id
         self.format: str = format
         self.store_empty: bool = store_empty
         self.uri_template: str = uri_template
         self.uri: str = uri
         self.filter: ItemFilter = filter
-        # exporter params
         self.feed_options: dict[str, Any] = feed_options
         self.spider: Spider = spider
         self.exporters: dict[str, type[BaseItemExporter]] = exporters
         self.settings: BaseSettings = settings
         self.crawler: Crawler = crawler
-        # flags
         self.itemcount: int = 0
         self._exporting: bool = False
         self._fileloaded: bool = False
@@ -480,7 +408,6 @@ class FeedExporter:
         if not self.settings["FEEDS"] and not self.settings["FEED_URI"]:
             raise NotConfigured
 
-        # Begin: Backward compatibility for FEED_URI and FEED_FORMAT settings
         if self.settings["FEED_URI"]:
             warnings.warn(
                 "The `FEED_URI` and `FEED_FORMAT` settings have been deprecated in favor of "
@@ -489,18 +416,14 @@ class FeedExporter:
                 stacklevel=2,
             )
             uri = self.settings["FEED_URI"]
-            # handle pathlib.Path objects
             uri = str(uri.absolute()) if isinstance(uri, Path) else str(uri)
             feed_options = {"format": self.settings["FEED_FORMAT"]}
             self.feeds[uri] = feed_complete_default_values_from_settings(
                 feed_options, self.settings
             )
             self.filters[uri] = self._load_filter(feed_options)
-        # End: Backward compatibility for FEED_URI and FEED_FORMAT settings
 
-        # 'FEEDS' setting takes precedence over 'FEED_URI'
         for settings_uri, feed_options in self.settings.getdict("FEEDS").items():
-            # handle pathlib.Path objects
             uri = (
                 str(settings_uri.absolute())
                 if isinstance(settings_uri, Path)
@@ -553,7 +476,6 @@ class FeedExporter:
                     deferred_from_coro(coro) for coro in self._pending_close_coros
                 )
 
-        # Send FEED_EXPORTER_CLOSED signal
         await self.crawler.signals.send_catch_log_async(signals.feed_exporter_closed)
 
     @staticmethod
@@ -567,14 +489,11 @@ class FeedExporter:
     async def _close_slot(self, slot: FeedSlot, spider: Spider) -> None:
 
         if slot.itemcount:
-            # Normal case
             slot.finish_exporting()
         elif slot.store_empty and slot.batch_id == 1:
-            # Need to store the empty file
             slot.start_exporting()
             slot.finish_exporting()
         else:
-            # In this case, the file is not stored, so no processing is required.
             return
 
         logmsg = f"{slot.format} feed ({slot.itemcount} items) in: {slot.uri}"
@@ -632,39 +551,7 @@ class FeedExporter:
         )
 
     def item_scraped(self, item: Any, spider: Spider) -> None:
-        slots = []
-        for slot in self.slots:
-            if not slot.filter.accepts(item):
-                slots.append(
-                    slot
-                )  # if slot doesn't accept item, continue with next slot
-                continue
-
-            slot.start_exporting()
-            assert slot.exporter
-            slot.exporter.export_item(item)
-            slot.itemcount += 1
-            # create new slot for each slot with itemcount == FEED_EXPORT_BATCH_ITEM_COUNT and close the old one
-            if (
-                self.feeds[slot.uri_template]["batch_item_count"]
-                and slot.itemcount >= self.feeds[slot.uri_template]["batch_item_count"]
-            ):
-                uri_params = self._get_uri_params(
-                    spider, self.feeds[slot.uri_template]["uri_params"], slot
-                )
-                self._pending_close_coros.append(self._close_slot(slot, spider))
-                slots.append(
-                    self._start_new_batch(
-                        batch_id=slot.batch_id + 1,
-                        uri=apply_uri_params(slot.uri_template, uri_params),
-                        feed_options=self.feeds[slot.uri_template],
-                        spider=spider,
-                        uri_template=slot.uri_template,
-                    )
-                )
-            else:
-                slots.append(slot)
-        self.slots = slots
+        pass
 
     def _load_components(self, setting_prefix: str) -> dict[str, Any]:
         conf = without_none_values(
@@ -743,7 +630,6 @@ class FeedExporter:
         return new_params if new_params is not None else params
 
     def _load_filter(self, feed_options: dict[str, Any]) -> ItemFilter:
-        # load the item filter if declared else load the default filter class
         item_filter_class: type[ItemFilter] = load_object(
             feed_options.get("item_filter", ItemFilter)
         )

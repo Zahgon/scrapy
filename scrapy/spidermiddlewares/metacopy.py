@@ -14,12 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class MetaCopyDetectionMiddleware(BaseSpiderMiddleware):
-    """Warn when a spider yields a request with internal meta keys that should
-    not be copied from response.meta, or when two requests share the same meta
-    dict object.
-
-    Each warning is emitted at most once per crawl.
-    """
 
     _INTERNAL_KEYS: frozenset[str] = frozenset(
         {

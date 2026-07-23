@@ -1,9 +1,3 @@
-"""
-This module implements the XmlRpcRequest class which is a more convenient class
-(that Request) to generate xml-rpc requests.
-
-See documentation in docs/topics/request-response.rst
-"""
 
 from __future__ import annotations
 
@@ -28,10 +22,8 @@ class XmlRpcRequest(Request):
             kw = {k: kwargs.pop(k) for k in DUMPS_ARGS if k in kwargs}
             kwargs["body"] = xmlrpclib.dumps(**kw)
 
-        # spec defines that requests must use POST method
         kwargs.setdefault("method", "POST")
 
-        # xmlrpc query multiples times over the same url
         kwargs.setdefault("dont_filter", True)
 
         # restore encoding

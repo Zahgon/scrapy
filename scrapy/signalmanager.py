@@ -87,7 +87,6 @@ class SignalManager:
 
         .. versionadded:: 2.14
         """
-        # note that this returns exceptions instead of Failures in the second tuple member
         kwargs.setdefault("sender", self.sender)
         return await _signal.send_catch_log_async(signal, **kwargs)
 
@@ -109,8 +108,7 @@ class SignalManager:
         d: Deferred[None] = Deferred()
 
         def handle() -> None:
-            self.disconnect(handle, signal)
-            d.callback(None)
+            pass
 
         self.connect(handle, signal)
         await maybe_deferred_to_future(d)

@@ -196,7 +196,6 @@ class Command(ScrapyCommand):
     def _spider_exists(self, name: str) -> bool:
         assert self.settings is not None
         if not self.settings.get("NEWSPIDER_MODULE"):
-            # if run as a standalone command and file with same filename already exists
             path = Path(name + ".py")
             if path.exists():
                 print(f"{path.resolve()} already exists")
@@ -209,14 +208,12 @@ class Command(ScrapyCommand):
         except KeyError:
             pass
         else:
-            # if spider with same name exists
             print(
                 f"Spider {name!r} already exists in module:\n",
                 f"  {spidercls.__module__}",
             )
             return True
 
-        # a file with the same name exists in the target directory
         spiders_module = import_module(self.settings["NEWSPIDER_MODULE"])
         spiders_dir = Path(cast("str", spiders_module.__file__)).parent
         spiders_dir_abs = spiders_dir.resolve()
@@ -229,10 +226,4 @@ class Command(ScrapyCommand):
 
     @property
     def templates_dir(self) -> str:
-        assert self.settings is not None
-        return str(
-            Path(
-                self.settings["TEMPLATES_DIR"] or Path(scrapy.__path__[0], "templates"),
-                "spiders",
-            )
-        )
+        pass

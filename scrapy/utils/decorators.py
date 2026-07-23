@@ -29,11 +29,7 @@ def deprecated(
     def deco(func: Callable[_P, _T]) -> Callable[_P, _T]:
         @wraps(func)
         def wrapped(*args: _P.args, **kwargs: _P.kwargs) -> _T:
-            message = f"Call to deprecated function {func.__name__}."
-            if use_instead:
-                message += f" Use {use_instead} instead."
-            warnings.warn(message, category=ScrapyDeprecationWarning, stacklevel=2)
-            return func(*args, **kwargs)
+            pass
 
         return wrapped
 
@@ -44,18 +40,7 @@ def deprecated(
 
 
 def defers(func: Callable[_P, _T]) -> Callable[_P, Deferred[_T]]:  # pragma: no cover
-    """Decorator to make sure a function always returns a deferred"""
-    warnings.warn(
-        "@defers is deprecated, you can use maybeDeferred() directly if needed.",
-        category=ScrapyDeprecationWarning,
-        stacklevel=2,
-    )
-
-    @wraps(func)
-    def wrapped(*a: _P.args, **kw: _P.kwargs) -> Deferred[_T]:
-        return maybeDeferred(func, *a, **kw)
-
-    return wrapped
+    pass
 
 
 def inthread(func: Callable[_P, _T]) -> Callable[_P, Deferred[_T]]:
@@ -68,7 +53,7 @@ def inthread(func: Callable[_P, _T]) -> Callable[_P, Deferred[_T]]:
 
     @wraps(func)
     def wrapped(*a: _P.args, **kw: _P.kwargs) -> Deferred[_T]:
-        return deferred_from_coro(run_in_thread(func, *a, **kw))
+        pass
 
     return wrapped
 
@@ -114,8 +99,7 @@ def _warn_spider_arg(
 
         @wraps(func)
         async def async_inner(*args: _P.args, **kwargs: _P.kwargs) -> _T:
-            check_args(*args, **kwargs)
-            return cast("_T", await func(*args, **kwargs))
+            pass
 
         return async_inner
 
@@ -125,15 +109,12 @@ def _warn_spider_arg(
         async def asyncgen_inner(
             *args: _P.args, **kwargs: _P.kwargs
         ) -> AsyncGenerator[_T]:
-            check_args(*args, **kwargs)
-            async for item in func(*args, **kwargs):
-                yield item
+            pass
 
         return asyncgen_inner
 
     @wraps(func)
     def sync_inner(*args: _P.args, **kwargs: _P.kwargs) -> _T:
-        check_args(*args, **kwargs)
-        return func(*args, **kwargs)
+        pass
 
     return sync_inner

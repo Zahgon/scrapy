@@ -4,7 +4,6 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Request
@@ -13,7 +12,6 @@ if TYPE_CHECKING:
 
 
 class BaseDownloadHandler(ABC):
-    """Optional base class for download handlers."""
 
     lazy: bool = False
 

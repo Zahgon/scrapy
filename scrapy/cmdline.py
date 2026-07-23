@@ -29,17 +29,10 @@ class ScrapyArgumentParser(argparse.ArgumentParser):
     def _parse_optional(
         self, arg_string: str
     ) -> tuple[argparse.Action | None, str, str | None] | None:
-        # Support something like ‘-o -:json’, where ‘-:json’ is a value for
-        # ‘-o’, not another parameter.
-        if arg_string.startswith("-:"):
-            return None
-
-        return super()._parse_optional(arg_string)
+        pass
 
 
 def _iter_command_classes(module_name: str) -> Iterable[type[ScrapyCommand]]:
-    # TODO: add `name` attribute to commands and merge this function with
-    # scrapy.utils.spider.iter_spider_classes
     for module in walk_modules_iter(module_name):
         for obj in vars(module).values():
             if (
@@ -172,7 +165,6 @@ def execute(argv: list[str] | None = None, settings: Settings | None = None) -> 
 
     if settings is None:
         settings = get_project_settings()
-        # set EDITOR from environment if available
         try:
             editor = os.environ["EDITOR"]
         except KeyError:
@@ -216,29 +208,17 @@ def execute(argv: list[str] | None = None, settings: Settings | None = None) -> 
 
 
 def _run_command(cmd: ScrapyCommand, args: list[str], opts: argparse.Namespace) -> None:
-    if opts.profile:
-        _run_command_profiled(cmd, args, opts)
-    else:
-        cmd.run(args, opts)
+    pass
 
 
 def _run_command_profiled(
     cmd: ScrapyCommand, args: list[str], opts: argparse.Namespace
 ) -> None:
-    if opts.profile:
-        sys.stderr.write(f"scrapy: writing cProfile stats to {opts.profile!r}\n")
-    loc = locals()
-    p = cProfile.Profile()
-    p.runctx("cmd.run(args, opts)", globals(), loc)
-    if opts.profile:
-        p.dump_stats(opts.profile)
+    pass
 
 
 if __name__ == "__main__":
     try:
         execute()
     finally:
-        # Twisted prints errors in DebugInfo.__del__, but PyPy does not run gc.collect() on exit:
-        # http://doc.pypy.org/en/latest/cpython_differences.html
-        # ?highlight=gc.collect#differences-related-to-garbage-collection-strategies
         garbage_collect()

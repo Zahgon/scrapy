@@ -1,6 +1,3 @@
-"""
-Extension for processing data before they are exported to feeds.
-"""
 
 from bz2 import BZ2File
 from gzip import GzipFile
@@ -12,17 +9,6 @@ from scrapy.utils.misc import load_object
 
 
 class GzipPlugin:
-    """
-    Compresses received data using `gzip <https://en.wikipedia.org/wiki/Gzip>`_.
-
-    Accepted ``feed_options`` parameters:
-
-    - `gzip_compresslevel`
-    - `gzip_mtime`
-    - `gzip_filename`
-
-    See :py:class:`gzip.GzipFile` for more info about parameters.
-    """
 
     def __init__(self, file: BinaryIO, feed_options: dict[str, Any]) -> None:
         self.file = file
@@ -46,15 +32,6 @@ class GzipPlugin:
 
 
 class Bz2Plugin:
-    """
-    Compresses received data using `bz2 <https://en.wikipedia.org/wiki/Bzip2>`_.
-
-    Accepted ``feed_options`` parameters:
-
-    - `bz2_compresslevel`
-
-    See :py:class:`bz2.BZ2File` for more info about parameters.
-    """
 
     def __init__(self, file: BinaryIO, feed_options: dict[str, Any]) -> None:
         self.file = file
@@ -72,21 +49,6 @@ class Bz2Plugin:
 
 
 class LZMAPlugin:
-    """
-    Compresses received data using `lzma <https://en.wikipedia.org/wiki/Lempel–Ziv–Markov_chain_algorithm>`_.
-
-    Accepted ``feed_options`` parameters:
-
-    - `lzma_format`
-    - `lzma_check`
-    - `lzma_preset`
-    - `lzma_filters`
-
-    .. note::
-        ``lzma_filters`` cannot be used in pypy version 7.3.1 and older.
-
-    See :py:class:`lzma.LZMAFile` for more info about parameters.
-    """
 
     def __init__(self, file: BinaryIO, feed_options: dict[str, Any]) -> None:
         self.file = file
@@ -112,18 +74,7 @@ class LZMAPlugin:
         self.lzmafile.close()
 
 
-# io.IOBase is subclassed here, so that exporters can use the PostProcessingManager
-# instance as a file like writable object. This could be needed by some exporters
-# such as CsvItemExporter which wraps the feed storage with io.TextIOWrapper.
 class PostProcessingManager(IOBase):
-    """
-    This will manage and use declared plugins to process data in a
-    pipeline-ish way.
-    :param plugins: all the declared plugins for the feed
-    :type plugins: list
-    :param file: final target file where the processed data will be written
-    :type file: file like object
-    """
 
     def __init__(
         self, plugins: list[Any], file: IO[bytes], feed_options: dict[str, Any]
@@ -145,7 +96,7 @@ class PostProcessingManager(IOBase):
         return cast("int", self.head_plugin.write(data))
 
     def tell(self) -> int:
-        return self.file.tell()
+        pass
 
     def close(self) -> None:
         """
@@ -154,7 +105,7 @@ class PostProcessingManager(IOBase):
         self.head_plugin.close()
 
     def writable(self) -> bool:
-        return True
+        pass
 
     def _load_plugins(self, plugins: list[Any]) -> list[Any]:
         return [load_object(plugin) for plugin in plugins]

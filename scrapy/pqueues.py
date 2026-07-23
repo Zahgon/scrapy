@@ -9,7 +9,6 @@ from scrapy.utils.misc import build_from_crawler
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Request
@@ -31,14 +30,11 @@ def _path_safe(text: str) -> str:
     True
     """
     pathable_slot = "".join([c if c.isalnum() or c in "-._" else "_" for c in text])
-    # as we replace some letters we can get collision for different slots
-    # add we add unique part
     unique_slot = hashlib.md5(text.encode("utf8")).hexdigest()  # noqa: S324
     return f"{pathable_slot}-{unique_slot}"
 
 
 class QueueProtocol(Protocol):
-    """Protocol for downstream queues of ``ScrapyPriorityQueue``."""
 
     def push(self, request: Request) -> None: ...
 
@@ -50,53 +46,6 @@ class QueueProtocol(Protocol):
 
 
 class ScrapyPriorityQueue:
-    """A priority queue implemented using multiple internal queues (typically,
-    FIFO queues). It uses one internal queue for each priority value. The
-    internal queue must implement the following methods:
-
-        * push(obj)
-        * pop()
-        * close()
-        * __len__()
-
-    Optionally, the queue could provide a ``peek`` method, that should return
-    the next object to be returned by ``pop``, but without removing it from the
-    queue.
-
-    ``__init__`` method of ScrapyPriorityQueue receives a downstream_queue_cls
-    argument, which is a class used to instantiate a new (internal) queue when
-    a new priority is allocated.
-
-    Only integer priorities should be used. Lower numbers are higher
-    priorities.
-
-    startprios is a sequence of priorities to start with. If the queue was
-    previously closed leaving some priority buckets non-empty, those priorities
-    should be passed in startprios.
-
-    Disk persistence
-    ================
-
-    .. warning:: The files that this class generates on disk are an
-        implementation detail, and may change without a warning in a future
-        version of Scrapy. Do not rely on the following information for
-        anything other than debugging purposes.
-
-    When a component instantiates this class with a non-empty *key* argument,
-    *key* is used as a persistence directory.
-
-    For every request enqueued, this class checks:
-
-    -   Whether the request is a :ref:`start request <start-requests>` or not.
-
-    -   The :data:`~scrapy.Request.priority` of the request.
-
-    For each combination of the above seen, this class creates an instance of
-    *downstream_queue_cls* (or *start_queue_cls* for start requests if it was
-    passed) with *key* set to a subdirectory of the persistence directory,
-    named as the negated request priority (e.g. ``-1``), with an ``s`` suffix
-    in case of a start request (e.g. ``-1s``).
-    """
 
     @classmethod
     def from_crawler(
@@ -238,7 +187,6 @@ class ScrapyPriorityQueue:
             queue = self._start_queues[self.curprio]
         except KeyError:
             queue = self.queues[self.curprio]
-        # Protocols can't declare optional members
         return cast("Request", queue.peek())  # type: ignore[attr-defined]
 
     def close(self) -> list[int]:
@@ -280,30 +228,6 @@ class DownloaderInterface:
 
 
 class DownloaderAwarePriorityQueue:
-    """PriorityQueue which takes Downloader activity into account:
-    domains (slots) with the least amount of active downloads are dequeued
-    first.
-
-    Disk persistence
-    ================
-
-    .. warning:: The files that this class generates on disk are an
-        implementation detail, and may change without a warning in a future
-        version of Scrapy. Do not rely on the following information for
-        anything other than debugging purposes.
-
-    When a component instantiates this class with a non-empty *key* argument,
-    *key* is used as a persistence directory, and inside that directory this
-    class creates a subdirectory per download slot (domain).
-
-    Those subdirectories are named after the corresponding download slot, with
-    path-unsafe characters replaced by underscores and an MD5 hash suffix to
-    avoid collisions.
-
-    For each download slot, this class creates an instance of
-    :class:`ScrapyPriorityQueue` with the download slot subdirectory as *key*
-    and its own *downstream_queue_cls*.
-    """
 
     @classmethod
     def from_crawler(

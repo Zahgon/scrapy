@@ -41,25 +41,13 @@ def failure_to_exc_info(
 
 
 class TopLevelFormatter(logging.Filter):
-    """Keep only top level loggers' name (direct children from root) from
-    records.
-
-    This filter will replace Scrapy loggers' names with 'scrapy'. This mimics
-    the old Scrapy log behaviour and helps shortening long names.
-
-    Since it can't be set for just one logger (it won't propagate for its
-    children), it's going to be set in the root handler, with a parametrized
-    ``loggers`` list where it should act.
-    """
 
     def __init__(self, loggers: list[str] | None = None):
         super().__init__()
         self.loggers: list[str] = loggers or []
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if any(record.name.startswith(logger + ".") for logger in self.loggers):
-            record.name = record.name.split(".", 1)[0]
-        return True
+        pass
 
 
 DEFAULT_LOGGING = {
@@ -116,7 +104,6 @@ def configure_logging(
     are used.
     """
     if not sys.warnoptions:
-        # Route warnings through python logging
         logging.captureWarnings(True)
 
     observer = twisted_log.PythonLoggingObserver("twisted")
@@ -210,11 +197,6 @@ def log_reactor_info() -> None:
 
 
 class StreamLogger:
-    """Fake file-like stream object that redirects writes to a logger instance
-
-    Taken from:
-        https://www.electricmonk.nl/log/2011/08/14/redirect-stdout-and-stderr-to-a-logger-in-python/
-    """
 
     def __init__(self, logger: logging.Logger, log_level: int = logging.INFO):
         self.logger: logging.Logger = logger
@@ -231,16 +213,13 @@ class StreamLogger:
 
 
 class LogCounterHandler(logging.Handler):
-    """Record log levels count into a crawler stats"""
 
     def __init__(self, crawler: Crawler, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self.crawler: Crawler = crawler
 
     def emit(self, record: logging.LogRecord) -> None:
-        sname = f"log_count/{record.levelname}"
-        assert self.crawler.stats
-        self.crawler.stats.inc_value(sname)
+        pass
 
 
 def logformatter_adapter(
@@ -253,14 +232,11 @@ def logformatter_adapter(
 
     level = logkws.get("level", logging.INFO)
     message = logkws.get("msg") or ""
-    # NOTE: This also handles 'args' being an empty dict, that case doesn't
-    # play well in logger.log calls
     args = cast("dict[str, Any]", logkws) if not logkws.get("args") else logkws["args"]
 
     return (level, message, args)
 
 
-# LoggerAdapter is only parameterized since Python 3.11
 class SpiderLoggerAdapter(logging.LoggerAdapter):  # type: ignore[type-arg]
     def process(
         self, msg: str, kwargs: MutableMapping[str, Any]

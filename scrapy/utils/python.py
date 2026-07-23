@@ -1,6 +1,3 @@
-"""
-This module contains essential stuff that should've come with Python itself ;)
-"""
 
 from __future__ import annotations
 
@@ -22,7 +19,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from re import Pattern
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
 
@@ -57,16 +53,7 @@ def is_listlike(x: Any) -> bool:
 
 
 def unique(list_: Iterable[_T], key: Callable[[_T], Any] = lambda x: x) -> list[_T]:
-    """efficient function to uniquify a list preserving item order"""
-    seen = set()
-    result: list[_T] = []
-    for item in list_:
-        seenkey = key(item)
-        if seenkey in seen:
-            continue
-        seen.add(seenkey)
-        result.append(item)
-    return result
+    pass
 
 
 def to_unicode(
@@ -151,9 +138,7 @@ def memoizemethod_noargs(
 
     @wraps(method)
     def new_method(self: _SelfT, *args: _P.args, **kwargs: _P.kwargs) -> _T:
-        if self not in cache:
-            cache[self] = method(self, *args, **kwargs)
-        return cache[self]
+        pass
 
     return new_method
 
@@ -267,7 +252,6 @@ def without_none_values(
     """
     if isinstance(iterable, Mapping):
         return {k: v for k, v in iterable.items() if v is not None}
-    # the iterable __init__ must take another iterable
     return type(iterable)(v for v in iterable if v is not None)  # type: ignore[call-arg]
 
 
@@ -286,7 +270,6 @@ def global_object_name(obj: Any) -> str:
 if hasattr(sys, "pypy_version_info"):
 
     def garbage_collect() -> None:
-        # Collecting weakreferences can take two collections on PyPy.
         gc.collect()
         gc.collect()
 
@@ -324,9 +307,6 @@ async def _async_chain(
 
 
 class MutableAsyncChain(AsyncIterator[_T]):
-    """
-    Similar to MutableChain but for async iterables
-    """
 
     def __init__(self, *args: Iterable[_T] | AsyncIterator[_T]):
         self.data: AsyncIterator[_T] = _async_chain(*args)

@@ -1,8 +1,3 @@
-"""
-StatsMailer extension sends an email when a spider finishes scraping.
-
-Use STATSMAILER_RCPTS setting to enable and give the recipient mail address
-"""
 
 from __future__ import annotations
 
@@ -16,7 +11,6 @@ from scrapy.mail import MailSender
 if TYPE_CHECKING:
     from twisted.internet.defer import Deferred
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -48,9 +42,4 @@ class StatsMailer:
         return o
 
     def spider_closed(self, spider: Spider) -> Deferred[None] | None:
-        spider_stats = self.stats.get_stats()
-        body = "Global stats\n\n"
-        body += "\n".join(f"{k:<50} : {v}" for k, v in self.stats.get_stats().items())
-        body += f"\n\n{spider.name} stats\n\n"
-        body += "\n".join(f"{k:<50} : {v}" for k, v in spider_stats.items())
-        return self.mail.send(self.recipients, f"Scrapy stats for: {spider.name}", body)
+        pass

@@ -1,4 +1,3 @@
-"""``httpx``-based HTTP(S) download handler. Currently not recommended for production use."""
 
 from __future__ import annotations
 
@@ -43,7 +42,6 @@ try:
 except ImportError:
     httpx = None  # type: ignore[assignment]
 else:
-    # a small hack to avoid importing these optional extras unconditionally
 
     DOWNLOAD_FAILED_EXCEPTIONS: tuple[type[BaseException], ...] = (
         httpx.RequestError,
@@ -89,15 +87,11 @@ class HttpxDownloadHandler(_Base):
         self._ssl_context: ssl.SSLContext = _make_ssl_context(crawler.settings)
         self._bind_host: str | None = self._get_bind_address_host()
         self._limits: httpx.Limits = httpx.Limits(
-            # hard limit on simultaneous connections
             max_connections=self._pool_size_total,
-            # total number of idle connections in the pool (extra ones are closed)
             max_keepalive_connections=self._pool_size_total,
         )
 
         self._default_client: httpx.AsyncClient = self._make_client()
-        # httpx doesn't support per-request proxies: https://github.com/encode/httpx/discussions/3183,
-        # so we keep a pool of clients per proxy URL. LRU eviction can be added here if needed.
         self._proxy_clients: dict[str, httpx.AsyncClient] = {}
 
     @staticmethod
@@ -128,7 +122,6 @@ class HttpxDownloadHandler(_Base):
                 proxy=proxy,
             ),
         )
-        # https://github.com/encode/httpx/discussions/1566
         for header_name in ("accept", "accept-encoding", "user-agent"):
             client.headers.pop(header_name, None)
         return client

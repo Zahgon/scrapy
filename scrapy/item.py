@@ -1,8 +1,3 @@
-"""
-Scrapy Item
-
-See documentation in docs/topics/items.rst
-"""
 
 from __future__ import annotations
 
@@ -17,12 +12,11 @@ from scrapy.utils.trackref import object_ref
 if TYPE_CHECKING:
     from collections.abc import Iterator, KeysView
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
 
 class Field(dict[str, Any]):
-    """Container of field metadata"""
+    pass
 
 
 def _ordered_field_names(cls: type) -> list[str]:
@@ -45,10 +39,6 @@ def _ordered_field_names(cls: type) -> list[str]:
 
 
 class ItemMeta(ABCMeta):
-    """Metaclass_ of :class:`Item` that handles field definitions.
-
-    .. _metaclass: https://realpython.com/python-metaclasses
-    """
 
     def __new__(
         mcs, class_name: str, bases: tuple[type, ...], attrs: dict[str, Any]
@@ -70,39 +60,7 @@ class ItemMeta(ABCMeta):
 
 
 class Item(MutableMapping[str, Any], object_ref, metaclass=ItemMeta):
-    """Base class for scraped items.
 
-    In Scrapy, an object is considered an ``item`` if it's supported by the
-    `itemadapter`_ library. For example, when the output of a spider callback
-    is evaluated, only such objects are passed to :ref:`item pipelines
-    <topics-item-pipeline>`. :class:`Item` is one of the classes supported by
-    `itemadapter`_ by default.
-
-    Items must declare :class:`Field` attributes, which are processed and stored
-    in the ``fields`` attribute. This restricts the set of allowed field names
-    and prevents typos, raising ``KeyError`` when referring to undefined fields.
-    Additionally, fields can be used to define metadata and control the way
-    data is processed internally. Please refer to the :ref:`documentation
-    about fields <topics-items-fields>` for additional information.
-
-    Unlike instances of :class:`dict`, instances of :class:`Item` may be
-    :ref:`tracked <topics-leaks-trackrefs>` to debug memory leaks.
-
-    .. _itemadapter: https://github.com/scrapy/itemadapter
-    """
-
-    #: A dictionary containing *all declared fields* for this Item, not only
-    #: those populated. The keys are the field names and the values are the
-    #: :class:`Field` objects used in the :ref:`Item declaration
-    #: <topics-items-declaring>`.
-    #:
-    #: Fields are kept in definition order: fields declared in base classes
-    #: come first, followed by fields declared in subclasses, and a field
-    #: redefined in a subclass keeps the position of its first definition.
-    #:
-    #: .. versionchanged:: 2.17.0
-    #:    Fields are now returned in definition order rather than alphabetical
-    #:    order.
     fields: dict[str, Field]
 
     def __init__(self, *args: Any, **kwargs: Any):

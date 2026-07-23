@@ -5,7 +5,6 @@ import warnings
 from collections import defaultdict
 from typing import TYPE_CHECKING, Protocol, cast
 
-# working around https://github.com/sphinx-doc/sphinx/issues/10400
 from scrapy import Request, Spider  # noqa: TC001
 from scrapy.utils.misc import load_object, walk_modules_iter
 from scrapy.utils.spider import iter_spider_classes
@@ -13,7 +12,6 @@ from scrapy.utils.spider import iter_spider_classes
 if TYPE_CHECKING:
     from types import ModuleType
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.settings import BaseSettings
@@ -27,10 +25,6 @@ def get_spider_loader(settings: BaseSettings) -> SpiderLoaderProtocol:
 
 
 class SpiderLoaderProtocol(Protocol):
-    """Protocol for spider loader implementations.
-
-    See :setting:`SPIDER_LOADER_CLASS`.
-    """
 
     @classmethod
     def from_settings(cls, settings: BaseSettings) -> Self:
@@ -49,10 +43,6 @@ class SpiderLoaderProtocol(Protocol):
 
 
 class SpiderLoader:
-    """
-    SpiderLoader is a class which locates and loads spiders
-    in a Scrapy project.
-    """
 
     def __init__(self, settings: BaseSettings):
         self.spider_modules: list[str] = settings.getlist("SPIDER_MODULES")
@@ -136,12 +126,10 @@ class SpiderLoader:
         ]
 
     def list(self) -> list[str]:
-        """Return a list with the names of all spiders available in the project."""
-        return list(self._spiders.keys())
+        pass
 
 
 class DummySpiderLoader:
-    """A dummy spider loader that does not load any spiders."""
 
     @classmethod
     def from_settings(cls, settings: BaseSettings) -> Self:
@@ -151,7 +139,7 @@ class DummySpiderLoader:
         raise KeyError("DummySpiderLoader doesn't load any spiders")
 
     def list(self) -> list[str]:
-        return []
+        pass
 
     def find_by_request(self, request: Request) -> __builtins__.list[str]:
         return []

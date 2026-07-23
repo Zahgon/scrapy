@@ -1,16 +1,3 @@
-"""This module provides some functions and classes to record and report
-references to live object instances.
-
-If you want live objects for a particular class to be tracked, you only have to
-subclass from object_ref (instead of object).
-
-This library has a minimal performance impact.
-
-.. note:: PyPy uses a tracing garbage collector, so objects may
-    remain in the ``live_refs`` longer than expected, even after they
-    go out of scope. If deterministic behavior is required, you may need
-    to explicitly trigger garbage collection or call ``trackref.live_refs.clear()``.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +11,6 @@ from weakref import WeakKeyDictionary
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
 
@@ -34,7 +20,6 @@ live_refs: defaultdict[type, WeakKeyDictionary[object, float]] = defaultdict(
 
 
 class object_ref:
-    """Inherit from this class to a keep a record of live instances"""
 
     __slots__ = ()
 
@@ -44,7 +29,6 @@ class object_ref:
         return obj
 
 
-# using Any as it's hard to type type(None)
 def format_live_refs(ignore: Any = NoneType) -> str:
     """Return a tabular representation of tracked objects"""
     s = "Live References\n\n"
@@ -65,18 +49,8 @@ def print_live_refs(*a: Any, **kw: Any) -> None:
 
 
 def get_oldest(class_name: str) -> Any:
-    """Get the oldest object for a specific class name"""
-    for cls, wdict in live_refs.items():
-        if cls.__name__ == class_name:
-            if not wdict:
-                break
-            return min(wdict.items(), key=itemgetter(1))[0]
-    return None
+    pass
 
 
 def iter_all(class_name: str) -> Iterable[Any]:
-    """Iterate over all objects of the same class by its class name"""
-    for cls, wdict in live_refs.items():
-        if cls.__name__ == class_name:
-            return wdict.keys()
-    return ()
+    pass

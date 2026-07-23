@@ -11,7 +11,6 @@ from protego import Protego
 from scrapy.utils.python import to_unicode
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Spider
@@ -30,8 +29,6 @@ def decode_robotstxt(
         else:
             body_decoded = robotstxt_body.decode("utf-8-sig", errors="ignore")
     except UnicodeDecodeError:
-        # If we found garbage or robots.txt in an encoding other than UTF-8, disregard it.
-        # Switch to 'allow all' state.
         logger.warning(
             "Failure while parsing robots.txt. File either contains garbage or "
             "is in an encoding other than UTF-8, treating it as an empty file.",
@@ -81,9 +78,7 @@ class PythonRobotParser(RobotParser):
         return cls(robotstxt_body, spider)
 
     def allowed(self, url: str | bytes, user_agent: str | bytes) -> bool:
-        user_agent = to_unicode(user_agent)
-        url = to_unicode(url)
-        return self.rp.can_fetch(user_agent, url)
+        pass
 
 
 class RerpRobotParser(RobotParser):
@@ -101,9 +96,7 @@ class RerpRobotParser(RobotParser):
         return cls(robotstxt_body, spider)
 
     def allowed(self, url: str | bytes, user_agent: str | bytes) -> bool:
-        user_agent = to_unicode(user_agent)
-        url = to_unicode(url)
-        return cast("bool", self.rp.is_allowed(user_agent, url))
+        pass
 
 
 class ProtegoRobotParser(RobotParser):
@@ -118,6 +111,4 @@ class ProtegoRobotParser(RobotParser):
         return cls(robotstxt_body, spider)
 
     def allowed(self, url: str | bytes, user_agent: str | bytes) -> bool:
-        user_agent = to_unicode(user_agent)
-        url = to_unicode(url)
-        return self.rp.can_fetch(url, user_agent)
+        pass

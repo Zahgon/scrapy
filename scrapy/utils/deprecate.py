@@ -1,4 +1,3 @@
-"""Some helpers for deprecation messages"""
 
 from __future__ import annotations
 
@@ -14,13 +13,7 @@ if TYPE_CHECKING:
 
 
 def attribute(obj: Any, oldattr: str, newattr: str, version: str = "0.12") -> None:
-    cname = obj.__class__.__name__
-    warnings.warn(
-        f"{cname}.{oldattr} attribute is deprecated and will be no longer supported "
-        f"in Scrapy {version}, use {cname}.{newattr} attribute instead",
-        ScrapyDeprecationWarning,
-        stacklevel=3,
-    )
+    pass
 
 
 def create_deprecated_class(
@@ -62,9 +55,7 @@ def create_deprecated_class(
     OldName.
     """
 
-    # https://github.com/python/mypy/issues/4177
     class DeprecatedClass(new_class.__class__):  # type: ignore[misc,name-defined]
-        # pylint: disable=no-self-argument
         deprecated_class: type | None = None
         warned_on_subclass: bool = False
 
@@ -91,18 +82,11 @@ def create_deprecated_class(
                 warnings.warn(msg, warn_category, stacklevel=2)
             super().__init__(name, bases, clsdict_)
 
-        # see https://www.python.org/dev/peps/pep-3119/#overloading-isinstance-and-issubclass
-        # and https://docs.python.org/reference/datamodel.html#customizing-instance-and-subclass-checks
-        # for implementation details
         def __instancecheck__(cls, inst: Any) -> bool:
             return any(cls.__subclasscheck__(c) for c in (type(inst), inst.__class__))
 
         def __subclasscheck__(cls, sub: type) -> bool:
             if cls is not DeprecatedClass.deprecated_class:
-                # we should do the magic only if second `issubclass` argument
-                # is the deprecated class itself - subclasses of the
-                # deprecated class should not use custom `__subclasscheck__`
-                # method.
                 return cast("bool", super().__subclasscheck__(sub))
 
             if not inspect.isclass(sub):
@@ -129,10 +113,6 @@ def create_deprecated_class(
         if parent_module is not None:
             deprecated_cls.__module__ = parent_module.__name__
     except Exception as e:
-        # Sometimes inspect.stack() fails (e.g. when the first import of
-        # deprecated class is in jinja2 template). __module__ attribute is not
-        # important enough to raise an exception as users may be unable
-        # to fix inspect.stack() errors.
         warnings.warn(f"Error detecting parent module: {e!r}", stacklevel=2)
 
     return deprecated_cls

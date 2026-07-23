@@ -34,7 +34,6 @@ if TYPE_CHECKING:
 
     from _typeshed import SizedBuffer
 
-    # typing.NotRequired requires Python 3.11
     from typing_extensions import NotRequired
 
     from scrapy.crawler import Crawler
@@ -56,12 +55,10 @@ class _BaseResponseArgs(TypedDict):
 
 
 class BaseStreamingDownloadHandler(BaseHttpDownloadHandler, ABC, Generic[_ResponseT]):
-    """A base class for HTTP download handlers that follow the streaming logic flow."""
 
     _DEFAULT_CONNECT_TIMEOUT: ClassVar[float] = 10
     experimental: ClassVar[bool] = False
     requires_asyncio: ClassVar[bool] = True
-    # require subclasses to disable proxies explicitly with an explanation
     supports_proxies: ClassVar[bool] = True
     supports_per_request_bindaddress: ClassVar[bool] = False
 
@@ -84,7 +81,6 @@ class BaseStreamingDownloadHandler(BaseHttpDownloadHandler, ABC, Generic[_Respon
             crawler.settings.get("DOWNLOAD_BIND_ADDRESS")
         )
         self._proxy_auth_encoding: str = crawler.settings.get("HTTPPROXY_AUTH_ENCODING")
-        # these are useful for many handlers but used in different ways by them
         self._pool_size_total: int = crawler.settings.getint("CONCURRENT_REQUESTS")
         self._pool_size_per_host: int = crawler.settings.getint(
             "CONCURRENT_REQUESTS_PER_DOMAIN"

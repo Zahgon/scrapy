@@ -1,7 +1,3 @@
-"""
-This module contains data types used by Scrapy which are not included in the
-Python Standard Library.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +14,6 @@ from scrapy.exceptions import ScrapyDeprecationWarning
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
 
@@ -30,7 +25,6 @@ class CaselessDict(dict):  # type: ignore[type-arg]
     __slots__ = ()
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        # circular import
         from scrapy.http.headers import Headers  # noqa: PLC0415
 
         if issubclass(cls, CaselessDict) and not issubclass(cls, Headers):
@@ -83,7 +77,6 @@ class CaselessDict(dict):  # type: ignore[type-arg]
     def setdefault(self, key: AnyStr, def_val: Any = None) -> Any:
         return dict.setdefault(self, self.normkey(key), self.normvalue(def_val))
 
-    # doesn't fully implement MutableMapping.update()
     def update(self, seq: Mapping[AnyStr, Any] | Iterable[tuple[AnyStr, Any]]) -> None:  # type: ignore[override]
         seq = seq.items() if isinstance(seq, Mapping) else seq
         iseq = ((self.normkey(k), self.normvalue(v)) for k, v in seq)
@@ -91,16 +84,13 @@ class CaselessDict(dict):  # type: ignore[type-arg]
 
     @classmethod
     def fromkeys(cls, keys: Iterable[AnyStr], value: Any = None) -> Self:  # type: ignore[override]
-        return cls((k, value) for k in keys)  # type: ignore[misc]
+        pass
 
     def pop(self, key: AnyStr, *args: Any) -> Any:
         return dict.pop(self, self.normkey(key), *args)
 
 
 class CaseInsensitiveDict(collections.UserDict[str | bytes, Any]):
-    """A dict-like structure that accepts strings or bytes
-    as keys and allows case-insensitive lookups.
-    """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._keys: dict[str | bytes, Any] = {}
@@ -136,14 +126,10 @@ class CaseInsensitiveDict(collections.UserDict[str | bytes, Any]):
         return key
 
     def _normvalue(self, value: Any) -> Any:
-        return value
+        pass
 
 
 class LocalCache(OrderedDict[_KT, _VT]):
-    """Dictionary with a finite number of keys.
-
-    Older items expires first.
-    """
 
     def __init__(self, limit: int | None = None):
         super().__init__()
@@ -159,23 +145,12 @@ class LocalCache(OrderedDict[_KT, _VT]):
 
 
 class LocalWeakReferencedCache(weakref.WeakKeyDictionary[_KT, _VT | None]):
-    """
-    A weakref.WeakKeyDictionary implementation that uses LocalCache as its
-    underlying data structure, making it ordered and capable of being size-limited.
-
-    Useful for memoization, while avoiding keeping received
-    arguments in memory only because of the cached references.
-
-    Note: like LocalCache and unlike weakref.WeakKeyDictionary,
-    it cannot be instantiated with an initial dictionary.
-    """
 
     def __init__(self, limit: int | None = None):
         super().__init__()
         self.data: LocalCache[_KT, _VT] = LocalCache(limit=limit)
 
     def __setitem__(self, key: _KT, value: _VT | None) -> None:
-        # if raised, key is not weak-referenceable, skip caching
         with contextlib.suppress(TypeError):
             super().__setitem__(key, value)
 
@@ -187,7 +162,6 @@ class LocalWeakReferencedCache(weakref.WeakKeyDictionary[_KT, _VT | None]):
 
 
 class SequenceExclude:
-    """Object to test if an item is NOT within some sequence."""
 
     def __init__(self, seq: Sequence[Any]):
         self.seq: Sequence[Any] = seq

@@ -1,6 +1,3 @@
-"""
-pprint and pformat wrappers with colorization support
-"""
 
 import ctypes
 import platform
@@ -12,7 +9,6 @@ from packaging.version import Version as parse_version
 
 
 def _enable_windows_terminal_processing() -> bool:
-    # https://stackoverflow.com/a/36760881
     kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     return bool(kernel32.SetConsoleMode(kernel32.GetStdHandle(-11), 7))
 
@@ -24,13 +20,10 @@ def _tty_supports_color() -> bool:
     if parse_version(platform.version()) < parse_version("10.0.14393"):
         return True
 
-    # Windows >= 10.0.14393 interprets ANSI escape sequences providing terminal
-    # processing is enabled.
     return _enable_windows_terminal_processing()
 
 
 def _colorize(text: str, colorize: bool = True) -> str:
-    # pylint: disable=no-name-in-module
     if not colorize or not sys.stdout.isatty() or not _tty_supports_color():
         return text
     try:

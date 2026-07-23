@@ -1,4 +1,3 @@
-"""Utilities related to asyncio and its support in Scrapy."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ from scrapy.utils.reactor import is_asyncio_reactor_installed, is_reactor_instal
 if TYPE_CHECKING:
     from twisted.internet.base import DelayedCall
 
-    # typing.Self, typing.TypeVarTuple and typing.Unpack require Python 3.11
     from typing_extensions import Self, TypeVarTuple, Unpack
 
     _Ts = TypeVarTuple("_Ts")
@@ -70,10 +68,6 @@ def is_asyncio_available() -> bool:
         loop, even if no Twisted reactor is installed.
     """
 
-    # Check if there is a running asyncio loop.
-    # Can't easily check for an installed but not running one, and if we
-    # checked that there could be false positives due to some 3rd-party code
-    # installing it as a side effect (e.g. by calling get_event_loop()).
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -81,8 +75,6 @@ def is_asyncio_available() -> bool:
     else:
         return True
 
-    # Check if there is an installed asyncio reactor (it doesn't need to be
-    # running).
     if not is_reactor_installed():
         raise RuntimeError(
             "is_asyncio_available() called without an installed reactor"
@@ -131,18 +123,6 @@ async def _parallel_asyncio(
 
 
 class AsyncioLoopingCall:
-    """A simple implementation of a periodic call using asyncio, keeping
-    some API and behavior compatibility with
-    :class:`~twisted.internet.task.LoopingCall`.
-
-    The function is called every *interval* seconds, independent of the finish
-    time of the previous call. If the function  is still running when it's time
-    to call it again, calls are skipped until the function finishes.
-
-    The function must not return a coroutine or a ``Deferred``.
-
-    .. versionadded:: 2.14.0
-    """
 
     def __init__(self, func: Callable[_P, _T], *args: _P.args, **kwargs: _P.kwargs):
         self._func: Callable[_P, _T] = func
@@ -154,7 +134,7 @@ class AsyncioLoopingCall:
 
     @property
     def running(self) -> bool:
-        return self._start_time is not None
+        pass
 
     def start(self, interval: float, now: bool = True) -> None:
         """Start calling the function every *interval* seconds.
@@ -252,16 +232,6 @@ def call_later(
 
 
 class CallLaterResult:
-    """An universal result for :func:`call_later`, wrapping either
-    :class:`asyncio.TimerHandle` or :class:`twisted.internet.base.DelayedCall`.
-
-    The provided API is close to the :class:`asyncio.TimerHandle` one: there is
-    no ``active()`` (as there is no such public API in
-    :class:`asyncio.TimerHandle`) but ``cancel()`` can be called on already
-    called or cancelled instances.
-
-    .. versionadded:: 2.14.0
-    """
 
     _timer_handle: asyncio.TimerHandle | None = None
     _delayed_call: DelayedCall | None = None
@@ -307,7 +277,6 @@ async def run_in_thread(
     if is_asyncio_available():
         return await asyncio.to_thread(func, *args, **kwargs)
 
-    # circular import
     from scrapy.utils.defer import maybe_deferred_to_future  # noqa: PLC0415
 
     return await maybe_deferred_to_future(deferToThread(func, *args, **kwargs))

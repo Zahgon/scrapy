@@ -1,8 +1,3 @@
-"""
-MemoryDebugger extension
-
-See documentation in docs/topics/extensions.rst
-"""
 
 from __future__ import annotations
 
@@ -14,7 +9,6 @@ from scrapy.exceptions import NotConfigured
 from scrapy.utils.trackref import live_refs
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -35,9 +29,4 @@ class MemoryDebugger:
         return o
 
     def spider_closed(self, spider: Spider, reason: str) -> None:
-        gc.collect()
-        self.stats.set_value("memdebug/gc_garbage_count", len(gc.garbage))
-        for cls, wdict in live_refs.items():
-            if not wdict:
-                continue
-            self.stats.set_value(f"memdebug/live_refs/{cls.__name__}", len(wdict))
+        pass

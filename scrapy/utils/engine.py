@@ -1,8 +1,6 @@
-"""Some debugging functions for working with the Scrapy engine"""
 
 from __future__ import annotations
 
-# used in global tests code
 from time import time  # noqa: F401
 from typing import TYPE_CHECKING, Any
 

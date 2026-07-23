@@ -1,8 +1,3 @@
-"""Scrapy Shell
-
-See documentation in docs/topics/shell.rst
-
-"""
 
 from __future__ import annotations
 
@@ -35,60 +30,6 @@ from scrapy.utils.response import open_in_browser
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# Hopefully temporary architecture notes
-#
-# The Shell class is always instantiated in the "main" thread. There are two
-# official ways to use it:
-# 1. scrapy.commands.shell, which makes a secondary thread and calls
-# CrawlerProcess.start() in it, which runs a reactor there.
-# 2. scrapy.shell.inspect_response(), which just creates Shell() in the current
-# thread.
-#
-# Shell._inthread is True when this class is run in a thread separate from the
-# reactor, e.g. the 1st way (in other words, the reactor is in a secondary
-# thread).
-# Shell._inthread is False when this class is run in the same thread as the
-# reactor, e.g. the 2nd way.
-# The only thing that differs is availability of fetch() (it needs the
-# reactor to be in a separate thread: the shell sends the request to
-# the reactor and waits for the result synchronously).
-#
-# Thus the only thing Shell needs an event loop for is fetch(). More machinery
-# is used for it to work. In chronological order:
-# 1. scrapy.commands.shell.Command.run() creates a crawler and an engine, then
-# calls
-# _schedule_coro(crawler.engine.start_async(_start_request_processing=False)),
-# which initializes the engine but doesn't start processing of requests.
-# 2. scrapy.commands.shell.Command.run() calls crawler_process.start() in a
-# thread which starts a reactor in that thread.
-# 3. When fetch() is called, it prepares a request and calls Shell._schedule()
-# in the reactor thread (via threads.blockingCallFromThread()).
-# 4. Shell._schedule() calls Shell._open_spider() (on the first call).
-# 5. Shell._open_spider() calls
-# engine.open_spider_async(close_if_idle=False).
-# 6. Shell._schedule() calls engine.crawl(request), scheduling the request.
-# 7. Shell._schedule() via _request_deferred() waits until the request callback
-# is called. When it's called, the response becomes available.
-#
-# In the reactorless mode this is slightly different, the engine initialization
-# happens in the event loop thread as many things need either a reactor or a
-# running event loop.
-#
-# Side note: it should be possible to remove _request_deferred() by using
-# engine.download_async() instead of engine.crawl(), losing the usual stuff
-# like spider middlewares (none of which should be important).
-#
-# Other architecture problems:
-# * scrapy.cmdline.execute() creates an AsyncCrawlerProcess instance which
-#   immediately installs a reactor (which is maybe not thread-specific?) or an
-#   event loop (which *is* thread-specific, so the main thread will always have
-#   a (not running) loop installed.
-# * scrapy.commands.shell.Command.run() calls _schedule_coro() in the main
-#   thread, and various engine init code also calls similar things,
-#   conceptually this shouldn't work (and doesn't in the reactorless mode, so
-#   there the initialization is moved to the event loop thread).
-# * The engine has several code paths specifically for the shell, and the shell
-#   uses several private members of the engine and of AsyncCrawlerProcess.
 
 
 class Shell:
@@ -118,7 +59,6 @@ class Shell:
             self._inthread: bool = not threadable.isInIOThread()
         else:
             try:
-                # in case there is also a running loop in the main thread
                 current_loop = asyncio.get_running_loop()
                 self._inthread = current_loop is not self._loop
             except RuntimeError:
@@ -137,8 +77,7 @@ class Shell:
 
     @property
     def fetch_available(self) -> bool:
-        """Whether fetch() can be used."""
-        return self._inthread
+        pass
 
     def start(
         self,
@@ -148,7 +87,6 @@ class Shell:
         spider: Spider | None = None,
         redirect: bool = True,
     ) -> None:
-        # disable accidental Ctrl-C key press from shutting down the engine
         signal.signal(signal.SIGINT, signal.SIG_IGN)
         if url:
             self.fetch(url, spider, redirect=redirect)
@@ -162,13 +100,6 @@ class Shell:
         if self.code:
             print(eval(self.code, globals(), self.vars))  # noqa: S307
         else:
-            # Detect interactive shell setting in scrapy.cfg
-            # e.g.: ~/.config/scrapy.cfg or ~/.scrapy.cfg
-            # [settings]
-            # # shell can be one of ipython, bpython or python;
-            # # to be used as the interactive python console, if available.
-            # # (default is ipython, fallbacks in the order listed above)
-            # shell = python
             cfg = get_config()
             section, option = "settings", "shell"
             env = os.environ.get("SCRAPY_PYTHON_SHELL")
@@ -179,7 +110,6 @@ class Shell:
                 shells += [cfg.get(section, option).strip().lower()]
             else:  # try all by default
                 shells += DEFAULT_PYTHON_SHELLS.keys()
-            # always add standard shell as fallback
             shells += ["python"]
             start_python_console(
                 self.vars, shells=shells, banner=self.vars.pop("banner", "")
@@ -194,9 +124,7 @@ class Shell:
         if not self.spider:
             await self._open_spider(spider)
         assert self.crawler.engine is not None
-        # send the request to the engine
         self.crawler.engine.crawl(request)
-        # this will fire when the request callback runs (via the callback hijacking in _request_deferred())
         return await maybe_deferred_to_future(_request_deferred(request))
 
     async def _open_spider(self, spider: Spider | None) -> None:
@@ -300,8 +228,6 @@ class Shell:
 
 def inspect_response(response: Response, spider: Spider) -> None:
     """Open a shell to inspect the given response"""
-    # Shell.start removes the SIGINT handler, so save it and re-add it after
-    # the shell has closed
     sigint_handler = signal.getsignal(signal.SIGINT)
     if not spider.crawler.settings.getbool("TWISTED_REACTOR_ENABLED"):
         loop = asyncio.get_running_loop()
@@ -326,9 +252,7 @@ def _request_deferred(request: Request) -> Deferred[Any]:
     request_errback = request.errback
 
     def _restore_callbacks(result: Any) -> Any:
-        request.callback = request_callback
-        request.errback = request_errback
-        return result
+        pass
 
     d: Deferred[Any] = Deferred()
     d.addBoth(_restore_callbacks)

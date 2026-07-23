@@ -1,9 +1,3 @@
-"""
-This is the Scrapy engine which controls the Scheduler, Downloader and Spider.
-
-For more information see docs/topics/architecture.rst
-
-"""
 
 from __future__ import annotations
 
@@ -184,18 +178,14 @@ class ExecutionEngine:
         self._starting = True
         await self.signals.send_catch_log_async(signal=signals.engine_started)
         if self._stopping:
-            # band-aid until https://github.com/scrapy/scrapy/issues/6916
             return
         if _start_request_processing and self.spider is None:
-            # require an opened spider when not run in scrapy shell
             return
         self.running = True
         self._closewait = Deferred()
         if _start_request_processing:
             coro = self._start_request_processing()
             if is_asyncio_available():
-                # not wrapping in a Deferred here to avoid https://github.com/twisted/twisted/issues/12470
-                # (can happen when this is cancelled, e.g. in test_close_during_start_iteration())
                 self._start_request_processing_awaitable = asyncio.ensure_future(coro)
             else:
                 self._start_request_processing_awaitable = Deferred.fromCoroutine(coro)
@@ -227,9 +217,6 @@ class ExecutionEngine:
                 or self._start_request_processing_awaitable
                 is not asyncio.current_task()
             ):
-                # If using the asyncio loop and stop_async() was called from
-                # start() itself, we can't cancel it, and _start_request_processing()
-                # will exit via the self.running check.
                 self._start_request_processing_awaitable.cancel()
             self._start_request_processing_awaitable = None
         if self.spider is not None:
@@ -299,9 +286,6 @@ class ExecutionEngine:
     async def _start_request_processing(self) -> None:
         """Starts consuming Spider.start() output and sending scheduled
         requests."""
-        # Starts the processing of scheduled requests, as well as a periodic
-        # call to that processing method for scenarios where the scheduler
-        # reports having pending requests but returns none.
         try:
             assert self._slot is not None  # typing
             self._slot.nextcall.schedule()
@@ -310,15 +294,11 @@ class ExecutionEngine:
             while self._start and self.spider and self.running:
                 await self._process_start_next()
                 if not self.needs_backout():
-                    # Give room for the outcome of self._process_start_next() to be
-                    # processed before continuing with the next iteration.
                     self._slot.nextcall.schedule()
                     await self._slot.nextcall.wait()
         except (asyncio.exceptions.CancelledError, CancelledError):
-            # self.stop_async() has cancelled us, nothing to do
             return
         except Exception:
-            # an error happened, log it and stop the engine
             self._start_request_processing_awaitable = None
             logger.error(
                 "Error while processing requests from start()",
@@ -328,15 +308,7 @@ class ExecutionEngine:
             await self.stop_async()
 
     def _start_scheduled_requests(self) -> None:
-        if self._slot is None or self._slot.closing is not None or self.paused:
-            return
-
-        while not self.needs_backout():
-            if not self._start_scheduled_request():
-                break
-
-        if self.spider_is_idle() and self._slot.close_if_idle:
-            self._spider_idle()
+        pass
 
     def needs_backout(self) -> bool:
         """Returns ``True`` if no more requests can be sent at the moment, or
@@ -354,81 +326,19 @@ class ExecutionEngine:
         )
 
     def _remove_request(self, _: Any, request: Request) -> None:
-        assert self._slot
-        self._slot.remove_request(request)
+        pass
 
     def _start_scheduled_request(self) -> bool:
-        assert self._slot is not None  # typing
-        assert self.spider is not None  # typing
-
-        request = self._slot.scheduler.next_request()
-        if request is None:
-            self.signals.send_catch_log(signals.scheduler_empty)
-            return False
-
-        d: Deferred[Response | Request] = self._download(request)
-        d.addBoth(self._handle_downloader_output, request)
-        d.addErrback(
-            lambda f: logger.info(
-                "Error while handling downloader output",
-                exc_info=failure_to_exc_info(f),
-                extra={"spider": self.spider},
-            )
-        )
-
-        d2: Deferred[None] = d.addBoth(partial(self._remove_request, request=request))
-        d2.addErrback(
-            lambda f: logger.info(
-                "Error while removing request from slot",
-                exc_info=failure_to_exc_info(f),
-                extra={"spider": self.spider},
-            )
-        )
-        slot = self._slot
-        d2.addBoth(lambda _: slot.nextcall.schedule())
-        d2.addErrback(
-            lambda f: logger.info(
-                "Error while scheduling new request",
-                exc_info=failure_to_exc_info(f),
-                extra={"spider": self.spider},
-            )
-        )
-        return True
+        pass
 
     @inlineCallbacks
     def _handle_downloader_output(
         self, result: Request | Response | Failure, request: Request
     ) -> Generator[Deferred[Any], Any, None]:
-        if not isinstance(result, (Request, Response, Failure)):
-            raise TypeError(
-                f"Incorrect type: expected Request, Response or Failure, got {type(result)}: {result!r}"
-            )
-
-        # downloader middleware can return requests (for example, redirects)
-        if isinstance(result, Request):
-            self.crawl(result)
-            return
-
-        try:
-            yield self.scraper.enqueue_scrape(result, request)
-        except Exception:
-            assert self.spider is not None
-            logger.error(
-                "Error while enqueuing scrape",
-                exc_info=True,
-                extra={"spider": self.spider},
-            )
+        pass
 
     def spider_is_idle(self) -> bool:
-        if self._slot is None:
-            raise RuntimeError("Engine slot not assigned")
-        if not self.scraper.slot.is_idle():  # type: ignore[union-attr]
-            return False
-        if self.downloader.active:  # downloader has pending requests
-            return False
-        if self._start is not None:  # not all start requests are handled
-            return False
-        return not self._slot.scheduler.has_pending_requests()
+        pass
 
     def crawl(self, request: Request) -> None:
         """Inject the request into the spider <-> downloader pipeline"""
@@ -558,29 +468,7 @@ class ExecutionEngine:
         )
 
     def _spider_idle(self) -> None:
-        """
-        Called when a spider gets idle, i.e. when there are no remaining requests to download or schedule.
-        It can be called multiple times. If a handler for the spider_idle signal raises a DontCloseSpider
-        exception, the spider is not closed until the next loop and this function is guaranteed to be called
-        (at least) once again. A handler can raise CloseSpider to provide a custom closing reason.
-        """
-        assert self.spider is not None  # typing
-        expected_ex = (DontCloseSpider, CloseSpider)
-        res = self.signals.send_catch_log(
-            signals.spider_idle, spider=self.spider, dont_log=expected_ex
-        )
-        detected_ex = {
-            ex: x.value
-            for _, x in res
-            for ex in expected_ex
-            if isinstance(x, Failure) and isinstance(x.value, ex)
-        }
-        if DontCloseSpider in detected_ex:
-            return
-        if self.spider_is_idle():
-            ex = detected_ex.get(CloseSpider, CloseSpider(reason="finished"))
-            assert isinstance(ex, CloseSpider)  # typing
-            _schedule_coro(self.close_spider_async(reason=ex.reason))
+        pass
 
     def close_spider(
         self, spider: Spider, reason: str = "cancelled"

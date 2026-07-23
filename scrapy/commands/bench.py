@@ -50,7 +50,6 @@ class _BenchServer:
 
 
 class _BenchSpider(scrapy.Spider):
-    """A spider that follows all links"""
 
     name = "follow"
     total = 10000

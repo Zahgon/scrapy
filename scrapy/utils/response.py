@@ -1,7 +1,3 @@
-"""
-This module provides some useful functions for working with
-scrapy.http.Response objects
-"""
 
 from __future__ import annotations
 
@@ -91,10 +87,8 @@ def open_in_browser(
             if "item name" not in response.text:
                 open_in_browser(response)
     """
-    # circular imports
     from scrapy.http import HtmlResponse, TextResponse  # noqa: PLC0415
 
-    # XXX: this implementation is a bit dirty and could be improved
     body = response.body
     if isinstance(response, HtmlResponse):
         if b"<base" not in _remove_html_comments(body):

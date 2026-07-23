@@ -1,6 +1,3 @@
-"""
-Extension for collecting core stats like items scraped and start/finish times
-"""
 
 from __future__ import annotations
 
@@ -11,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 from scrapy import Spider, signals
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -36,26 +32,16 @@ class CoreStats:
         return o
 
     def spider_opened(self, spider: Spider) -> None:
-        self.start_time = datetime.now(tz=timezone.utc)
-        self._start_time_mono = monotonic()
-        self.stats.set_value("start_time", self.start_time)
+        pass
 
     def spider_closed(self, spider: Spider, reason: str) -> None:
-        assert self.start_time is not None
-        assert self._start_time_mono is not None
-        finish_time, finish_time_mono = datetime.now(tz=timezone.utc), monotonic()
-        elapsed_time_seconds = finish_time_mono - self._start_time_mono
-        self.stats.set_value("elapsed_time_seconds", elapsed_time_seconds)
-        self.stats.set_value("finish_time", finish_time)
-        self.stats.set_value("finish_reason", reason)
+        pass
 
     def item_scraped(self, item: Any, spider: Spider) -> None:
-        self.stats.inc_value("item_scraped_count")
+        pass
 
     def response_received(self, spider: Spider) -> None:
-        self.stats.inc_value("response_received_count")
+        pass
 
     def item_dropped(self, item: Any, spider: Spider, exception: BaseException) -> None:
-        reason = exception.__class__.__name__
-        self.stats.inc_value("item_dropped_count")
-        self.stats.inc_value(f"item_dropped_reasons_count/{reason}")
+        pass

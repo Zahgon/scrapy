@@ -1,8 +1,3 @@
-"""
-Images Pipeline
-
-See documentation in topics/media-pipeline.rst
-"""
 
 from __future__ import annotations
 
@@ -34,7 +29,6 @@ if TYPE_CHECKING:
 
     from PIL import Image
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -43,16 +37,13 @@ if TYPE_CHECKING:
 
 
 class ImageException(FileException):
-    """General image error exception"""
+    pass
 
 
 class ImagesPipeline(FilesPipeline):
-    """Pipeline that implements the handling logic specific to images."""
 
     MEDIA_NAME: str = "image"
 
-    # Uppercase attributes kept for backward compatibility with code that subclasses
-    # ImagesPipeline. They may be overridden by settings.
     MIN_WIDTH: int = 0
     MIN_HEIGHT: int = 0
     EXPIRES: int = 90
@@ -227,9 +218,6 @@ class ImagesPipeline(FilesPipeline):
         if size:
             image = image.copy()
             try:
-                # Image.Resampling.LANCZOS was added in Pillow 9.1.0
-                # remove this try except block,
-                # when updating the minimum requirements for Pillow.
                 resampling_filter = self._Image.Resampling.LANCZOS
             except AttributeError:
                 resampling_filter = self._Image.ANTIALIAS  # type: ignore[attr-defined]

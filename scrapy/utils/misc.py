@@ -1,4 +1,3 @@
-"""Helper functions which don't fit anywhere else"""
 
 from __future__ import annotations
 
@@ -136,23 +135,7 @@ def walk_modules(path: str) -> list[ModuleType]:  # pragma: no cover
 
 
 def md5sum(file: IO[bytes]) -> str:  # pragma: no cover
-    """Calculate the md5 checksum of a file-like object without reading its
-    whole content in memory."""
-    warnings.warn(
-        (
-            "The scrapy.utils.misc.md5sum function is deprecated and will be "
-            "removed in a future version of Scrapy."
-        ),
-        ScrapyDeprecationWarning,
-        stacklevel=2,
-    )
-    m = hashlib.md5()  # noqa: S324
-    while True:
-        d = file.read(8096)
-        if not d:
-            break
-        m.update(d)
-    return m.hexdigest()
+    pass
 
 
 def rel_has_nofollow(rel: str | None) -> bool:

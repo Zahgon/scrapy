@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 class AddonManager:
-    """This class facilitates loading and storing :ref:`topics-addons`."""
 
     def __init__(self, crawler: Crawler) -> None:
         self.crawler: Crawler = crawler

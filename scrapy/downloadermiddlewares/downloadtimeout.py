@@ -1,8 +1,3 @@
-"""
-Download timeout middleware
-
-See documentation in docs/topics/downloader-middleware.rst
-"""
 
 from __future__ import annotations
 
@@ -13,7 +8,6 @@ from scrapy.utils.decorators import _warn_spider_arg
 from scrapy.utils.deprecate import warn_on_deprecated_spider_attribute
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -31,14 +25,10 @@ class DownloadTimeoutMiddleware:
         return o
 
     def spider_opened(self, spider: Spider) -> None:
-        if hasattr(spider, "download_timeout"):  # pragma: no cover
-            warn_on_deprecated_spider_attribute("download_timeout", "DOWNLOAD_TIMEOUT")
-        self._timeout = getattr(spider, "download_timeout", self._timeout)
+        pass
 
     @_warn_spider_arg
     def process_request(
         self, request: Request, spider: Spider | None = None
     ) -> Request | Response | None:
-        if self._timeout:
-            request.meta.setdefault("download_timeout", self._timeout)
-        return None
+        pass

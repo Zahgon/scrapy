@@ -1,4 +1,3 @@
-"""Helper functions for scrapy.http objects (Request, Response)"""
 
 from __future__ import annotations
 

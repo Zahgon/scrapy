@@ -1,9 +1,3 @@
-"""
-This modules implements the CrawlSpider which is the recommended spider to use
-for scraping typical websites that requires crawling pages.
-
-See documentation in docs/topics/spiders.rst
-"""
 
 from __future__ import annotations
 
@@ -27,7 +21,6 @@ if TYPE_CHECKING:
 
     from twisted.python.failure import Failure
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -40,11 +33,11 @@ ProcessRequestT: TypeAlias = Callable[[Request, Response], Request | None]
 
 
 def _identity(x: _T) -> _T:
-    return x
+    pass
 
 
 def _identity_process_request(request: Request, response: Response) -> Request | None:
-    return request
+    pass
 
 
 def _get_method(
@@ -82,7 +75,6 @@ class Rule:
         self.follow: bool = follow if follow is not None else not callback
 
     def _compile(self, spider: Spider) -> None:
-        # this replaces method names with methods and we can't express this in type hints
         self.callback = cast("CallbackT", _get_method(self.callback, spider))
         self.errback = cast(
             "Callable[[Failure], Any]", _get_method(self.errback, spider)
@@ -115,58 +107,27 @@ class CrawlSpider(Spider):
             )
 
     def _parse(self, response: Response, **kwargs: Any) -> Any:
-        return self.parse_with_rules(
-            response=response,
-            callback=self.parse_start_url,
-            cb_kwargs=kwargs,
-            follow=True,
-        )
+        pass
 
     def parse_start_url(self, response: Response, **kwargs: Any) -> Any:
-        return ()
+        pass
 
     def process_results(
         self, response: Response, results: Iterable[Any]
     ) -> Iterable[Any]:
-        return results
+        pass
 
     def _build_request(self, rule_index: int, link: Link) -> Request:
-        return Request(
-            url=link.url,
-            callback=self._callback,
-            errback=self._errback,
-            meta={"rule": rule_index, "link_text": link.text},
-        )
+        pass
 
     def _requests_to_follow(self, response: Response) -> Iterable[Request | None]:
-        if not isinstance(response, HtmlResponse):
-            return
-        seen: set[Link] = set()
-        for rule_index, rule in enumerate(self._rules):
-            links: list[Link] = [
-                lnk
-                for lnk in rule.link_extractor.extract_links(response)
-                if lnk not in seen
-            ]
-            for link in cast("ProcessLinksT", rule.process_links)(links):
-                seen.add(link)
-                request = self._build_request(rule_index, link)
-                yield cast("ProcessRequestT", rule.process_request)(request, response)
+        pass
 
     def _callback(self, response: Response, **cb_kwargs: Any) -> Any:
-        rule = self._rules[cast("int", response.meta["rule"])]
-        return self.parse_with_rules(
-            response,
-            cast("CallbackT", rule.callback),
-            {**rule.cb_kwargs, **cb_kwargs},
-            rule.follow,
-        )
+        pass
 
     def _errback(self, failure: Failure) -> Iterable[Any]:
-        rule = self._rules[cast("int", failure.request.meta["rule"])]  # type: ignore[attr-defined]
-        return self._handle_failure(
-            failure, cast("Callable[[Failure], Any]", rule.errback)
-        )
+        pass
 
     async def parse_with_rules(
         self,
@@ -175,19 +136,7 @@ class CrawlSpider(Spider):
         cb_kwargs: dict[str, Any],
         follow: bool = True,
     ) -> AsyncIterator[Any]:
-        if callback:
-            cb_res = callback(response, **cb_kwargs) or ()
-            if isinstance(cb_res, AsyncIterator):
-                cb_res = await collect_asyncgen(cb_res)
-            elif isinstance(cb_res, Awaitable):
-                cb_res = await cb_res
-            cb_res = self.process_results(response, cb_res)
-            for request_or_item in iterate_spider_output(cb_res):
-                yield request_or_item
-
-        if follow and self._follow_links:
-            for request_or_item in self._requests_to_follow(response):
-                yield request_or_item
+        pass
 
     def _parse_response(
         self,
@@ -196,21 +145,12 @@ class CrawlSpider(Spider):
         cb_kwargs: dict[str, Any],
         follow: bool = True,
     ) -> AsyncIterator[Any]:
-        warnings.warn(
-            "The CrawlSpider._parse_response method is deprecated: "
-            "it will be removed in future Scrapy releases. "
-            "Please use the CrawlSpider.parse_with_rules method instead.",
-            ScrapyDeprecationWarning,
-            stacklevel=2,
-        )
-        return self.parse_with_rules(response, callback, cb_kwargs, follow)
+        pass
 
     def _handle_failure(
         self, failure: Failure, errback: Callable[[Failure], Any] | None
     ) -> Iterable[Any]:
-        if errback:
-            results = errback(failure) or ()
-            yield from iterate_spider_output(results)
+        pass
 
     def _compile_rules(self) -> None:
         self._rules = []

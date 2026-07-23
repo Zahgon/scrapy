@@ -1,8 +1,3 @@
-"""CloseSpider is an extension that forces spiders to be closed after certain
-conditions are met.
-
-See documentation in docs/topics/extensions.rst
-"""
 
 from __future__ import annotations
 
@@ -24,7 +19,6 @@ if TYPE_CHECKING:
     from twisted.internet.task import LoopingCall
     from twisted.python.failure import Failure
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -38,10 +32,8 @@ class CloseSpider:
     def __init__(self, crawler: Crawler):
         self.crawler: Crawler = crawler
 
-        # for CLOSESPIDER_TIMEOUT
         self.task: CallLaterResult | None = None
 
-        # for CLOSESPIDER_TIMEOUT_NO_ITEM
         self.task_no_item: AsyncioLoopingCall | LoopingCall | None = None
 
         self.close_on: dict[str, Any] = {
@@ -85,66 +77,28 @@ class CloseSpider:
         return cls(crawler)
 
     def error_count(self, failure: Failure, response: Response, spider: Spider) -> None:
-        self.counter["errorcount"] += 1
-        if self.counter["errorcount"] == self.close_on["errorcount"]:
-            self._close_spider("closespider_errorcount")
+        pass
 
     def page_count(self, response: Response, request: Request, spider: Spider) -> None:
-        self.counter["pagecount"] += 1
-        self.counter["pagecount_since_last_item"] += 1
-        if self.counter["pagecount"] == self.close_on["pagecount"]:
-            self._close_spider("closespider_pagecount")
-            return
-        if self.close_on["pagecount_no_item"] and (
-            self.counter["pagecount_since_last_item"]
-            >= self.close_on["pagecount_no_item"]
-        ):
-            self._close_spider("closespider_pagecount_no_item")
+        pass
 
     def spider_opened(self, spider: Spider) -> None:
-        assert self.crawler.engine
-        self.task = call_later(
-            self.close_on["timeout"], self._close_spider, "closespider_timeout"
-        )
+        pass
 
     def item_scraped(self, item: Any, spider: Spider) -> None:
-        self.counter["itemcount"] += 1
-        self.counter["pagecount_since_last_item"] = 0
-        if self.counter["itemcount"] == self.close_on["itemcount"]:
-            self._close_spider("closespider_itemcount")
+        pass
 
     def spider_closed(self, spider: Spider) -> None:
-        if self.task:
-            self.task.cancel()
-            self.task = None
-
-        if self.task_no_item:
-            if self.task_no_item.running:
-                self.task_no_item.stop()
-            self.task_no_item = None
+        pass
 
     def spider_opened_no_item(self, spider: Spider) -> None:
-        self.task_no_item = create_looping_call(self._count_items_produced)
-        self.task_no_item.start(self.timeout_no_item, now=False)
-
-        logger.info(
-            f"Spider will stop when no items are produced after "
-            f"{self.timeout_no_item} seconds."
-        )
+        pass
 
     def item_scraped_no_item(self, item: Any, spider: Spider) -> None:
-        self.items_in_period += 1
+        pass
 
     def _count_items_produced(self) -> None:
-        if self.items_in_period >= 1:
-            self.items_in_period = 0
-        else:
-            logger.info(
-                f"Closing spider since no items were produced in the last "
-                f"{self.timeout_no_item} seconds."
-            )
-            self._close_spider("closespider_timeout_no_item")
+        pass
 
     def _close_spider(self, reason: str) -> None:
-        assert self.crawler.engine
-        _schedule_coro(self.crawler.engine.close_spider_async(reason=reason))
+        pass

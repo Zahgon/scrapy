@@ -16,7 +16,6 @@ from scrapy.utils.request import (
 if TYPE_CHECKING:
     from twisted.internet.defer import Deferred
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -25,8 +24,6 @@ if TYPE_CHECKING:
 
 
 class BaseDupeFilter:
-    """Dummy duplicate request filtering class (:setting:`DUPEFILTER_CLASS`)
-    that does not filter out any request."""
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> Self:
@@ -51,23 +48,6 @@ class BaseDupeFilter:
 
 
 class RFPDupeFilter(BaseDupeFilter):
-    """Duplicate request filtering class (:setting:`DUPEFILTER_CLASS`) that
-    filters out requests with the canonical
-    (:func:`w3lib.url.canonicalize_url`) :attr:`~scrapy.http.Request.url`,
-    :attr:`~scrapy.http.Request.method` and :attr:`~scrapy.http.Request.body`.
-
-    Job directory contents
-    ======================
-
-    .. warning:: The files that this class generates in the :ref:`job directory
-        <job-dir>` are an implementation detail, and may change without a
-        warning in a future version of Scrapy. Do not rely on the following
-        information for anything other than debugging purposes.
-
-    When using :setting:`JOBDIR`, seen fingerprints are tracked in a file named
-    ``requests.seen`` in the :ref:`job directory <job-dir>`, which contains 1
-    request fingerprint per line.
-    """
 
     def __init__(
         self,
@@ -85,7 +65,6 @@ class RFPDupeFilter(BaseDupeFilter):
         self.debug = debug
         self.logger = logging.getLogger(__name__)
         if path:
-            # line-by-line writing, see: https://github.com/scrapy/scrapy/issues/6019
             self.file = Path(path, "requests.seen").open(
                 "a+", buffering=1, encoding="utf-8"
             )

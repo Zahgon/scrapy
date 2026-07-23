@@ -113,16 +113,10 @@ class _ScrapyH2Agent:
     def _cb_latency(
         response: Response, request: Request, start_time: float
     ) -> Response:
-        request.meta["download_latency"] = monotonic() - start_time
-        return response
+        pass
 
     @staticmethod
     def _cb_timeout(
         response: Response, request: Request, timeout: float, timeout_cl: DelayedCall
     ) -> Response:
-        if timeout_cl.active():
-            timeout_cl.cancel()
-            return response
-
-        url = urldefrag(request.url)[0]
-        raise DownloadTimeoutError(f"Getting {url} took longer than {timeout} seconds.")
+        pass

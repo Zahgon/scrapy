@@ -1,7 +1,3 @@
-"""
-This module provides some useful functions for working with
-scrapy.Request objects
-"""
 
 from __future__ import annotations
 
@@ -22,7 +18,6 @@ from scrapy.utils.python import to_bytes, to_unicode
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -80,7 +75,6 @@ def fingerprint(
     cache = _fingerprint_cache.setdefault(request, {})
     cache_key = (processed_include_headers, effective_keep_fragments, verbatim_url)
     if cache_key not in cache:
-        # To decode bytes reliably (JSON does not support bytes), regardless of
         # character encoding, we use bytes.hex()
         headers: dict[str, list[str]] = {}
         if processed_include_headers:
@@ -112,16 +106,6 @@ class RequestFingerprinterProtocol(Protocol):
 
 
 class RequestFingerprinter:
-    """Default fingerprinter.
-
-    It takes into account a canonical version
-    (:func:`w3lib.url.canonicalize_url`) of :attr:`request.url
-    <scrapy.Request.url>` and the values of :attr:`request.method
-    <scrapy.Request.method>` and :attr:`request.body
-    <scrapy.Request.body>`, unless :reqmeta:`verbatim_url` is true for that
-    request. It then generates an `SHA1 <https://en.wikipedia.org/wiki/SHA-1>`_
-    hash.
-    """
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> Self:

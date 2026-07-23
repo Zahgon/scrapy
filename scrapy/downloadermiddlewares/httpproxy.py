@@ -15,7 +15,6 @@ from scrapy.utils.httpobj import urlparse_cached
 from scrapy.utils.python import to_bytes
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Request, Spider
@@ -30,8 +29,6 @@ class HttpProxyMiddleware:
         for type_, url in getproxies().items():
             try:
                 self.proxies[type_] = self._get_proxy(url, type_)
-            # some values such as '/var/run/docker.sock' can't be parsed
-            # by _parse_proxy and as such should be skipped
             except ValueError:
                 continue
 
@@ -60,23 +57,7 @@ class HttpProxyMiddleware:
     def process_request(
         self, request: Request, spider: Spider | None = None
     ) -> Request | Response | None:
-        creds, proxy_url, scheme = None, None, None
-        if "proxy" in request.meta:
-            if request.meta["proxy"] is not None:
-                creds, proxy_url = self._get_proxy(request.meta["proxy"], "")
-        elif self.proxies:
-            parsed = urlparse_cached(request)
-            _scheme = parsed.scheme
-            if (
-                # 'no_proxy' is only supported by http schemes
-                _scheme not in {"http", "https"}
-                or (parsed.hostname and not proxy_bypass(parsed.hostname))
-            ) and _scheme in self.proxies:
-                scheme = _scheme
-                creds, proxy_url = self.proxies[scheme]
-
-        self._set_proxy_and_creds(request, proxy_url, creds, scheme)
-        return None
+        pass
 
     def _set_proxy_and_creds(
         self,
@@ -85,22 +66,4 @@ class HttpProxyMiddleware:
         creds: bytes | None,
         scheme: str | None,
     ) -> None:
-        if scheme:
-            request.meta["_scheme_proxy"] = True
-        if proxy_url:
-            request.meta["proxy"] = proxy_url
-        elif request.meta.get("proxy") is not None:
-            request.meta["proxy"] = None
-        if creds:
-            request.headers[b"Proxy-Authorization"] = b"Basic " + creds
-            request.meta["_auth_proxy"] = proxy_url
-        elif "_auth_proxy" in request.meta:
-            if proxy_url != request.meta["_auth_proxy"]:
-                if b"Proxy-Authorization" in request.headers:
-                    del request.headers[b"Proxy-Authorization"]
-                del request.meta["_auth_proxy"]
-        elif b"Proxy-Authorization" in request.headers:
-            if proxy_url:
-                request.meta["_auth_proxy"] = proxy_url
-            else:
-                del request.headers[b"Proxy-Authorization"]
+        pass

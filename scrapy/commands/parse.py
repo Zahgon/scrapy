@@ -122,18 +122,10 @@ class Command(BaseRunSpiderCommand):
 
     @property
     def max_level(self) -> int:
-        max_items, max_requests = 0, 0
-        if self.items:
-            max_items = max(self.items)
-        if self.requests:
-            max_requests = max(self.requests)
-        return max(max_items, max_requests)
+        pass
 
     def handle_exception(self, _failure: Failure) -> None:
-        logger.error(
-            "An error is caught while iterating the async iterable",
-            exc_info=failure_to_exc_info(_failure),
-        )
+        pass
 
     @overload
     def iterate_spider_output(
@@ -156,12 +148,10 @@ class Command(BaseRunSpiderCommand):
         return arg_to_iter(d)
 
     def add_items(self, lvl: int, new_items: list[Any]) -> None:
-        old_items = self.items.get(lvl, [])
-        self.items[lvl] = old_items + new_items
+        pass
 
     def add_requests(self, lvl: int, new_reqs: list[Request]) -> None:
-        old_reqs = self.requests.get(lvl, [])
-        self.requests[lvl] = old_reqs + new_reqs
+        pass
 
     def print_items(self, lvl: int | None = None, colour: bool = True) -> None:
         if lvl is None:
@@ -208,13 +198,7 @@ class Command(BaseRunSpiderCommand):
         spider: Spider,
         callback: CallbackT,
     ) -> tuple[list[Any], list[Request], argparse.Namespace, int, Spider, CallbackT]:
-        items, requests = [], []
-        for x in spider_output:
-            if isinstance(x, Request):
-                requests.append(x)
-            else:
-                items.append(x)
-        return items, requests, opts, depth, spider, callback
+        pass
 
     def run_callback(
         self,
@@ -279,28 +263,7 @@ class Command(BaseRunSpiderCommand):
             list[Any], list[Request], argparse.Namespace, int, Spider, CallbackT
         ],
     ) -> list[Any]:
-        items, requests, opts, depth, spider, callback = args
-        if opts.pipelines:
-            assert self.pcrawler.engine
-            itemproc = self.pcrawler.engine.scraper.itemproc
-            if hasattr(itemproc, "process_item_async"):
-                for item in items:
-                    _schedule_coro(itemproc.process_item_async(item))
-            else:
-                for item in items:
-                    itemproc.process_item(item, spider)
-        self.add_items(depth, items)
-        self.add_requests(depth, requests)
-
-        scraped_data = items if opts.output else []
-        if depth < opts.depth:
-            for req in requests:
-                req.meta["_depth"] = depth + 1
-                req.meta["_callback"] = req.callback
-                req.callback = callback
-            scraped_data += requests
-
-        return scraped_data
+        pass
 
     def _get_callback(
         self,
@@ -341,13 +304,11 @@ class Command(BaseRunSpiderCommand):
         self, spider: Spider, request: Request, opts: argparse.Namespace
     ) -> Request:
         def callback(response: Response, **cb_kwargs: Any) -> Deferred[list[Any]]:
-            # memorize first request
             if not self.first_response:
                 self.first_response = response
 
             cb = self._get_callback(spider=spider, opts=opts, response=response)
 
-            # parse items and requests
             depth: int = response.meta["_depth"]
 
             d = self.run_callback(response, cb, cb_kwargs)
@@ -355,11 +316,9 @@ class Command(BaseRunSpiderCommand):
             d.addCallback(self.scraped_data)
             return d
 
-        # update request meta if any extra meta was passed through the --meta/-m opts.
         if opts.meta:
             request.meta.update(opts.meta)
 
-        # update cb_kwargs if any extra values were was passed through the --cbkwargs option.
         if opts.cbkwargs:
             request.cb_kwargs.update(opts.cbkwargs)
 
@@ -372,40 +331,19 @@ class Command(BaseRunSpiderCommand):
         return request
 
     def process_options(self, args: list[str], opts: argparse.Namespace) -> None:
-        super().process_options(args, opts)
-
-        self.process_request_meta(opts)
-        self.process_request_cb_kwargs(opts)
+        pass
 
     def process_request_meta(self, opts: argparse.Namespace) -> None:
-        if opts.meta:
-            try:
-                opts.meta = json.loads(opts.meta)
-            except ValueError:
-                raise UsageError(
-                    "Invalid -m/--meta value, pass a valid json string to -m or --meta. "
-                    'Example: --meta=\'{"foo" : "bar"}\'',
-                    print_help=False,
-                ) from None
+        pass
 
     def process_request_cb_kwargs(self, opts: argparse.Namespace) -> None:
-        if opts.cbkwargs:
-            try:
-                opts.cbkwargs = json.loads(opts.cbkwargs)
-            except ValueError:
-                raise UsageError(
-                    "Invalid --cbkwargs value, pass a valid json string to --cbkwargs. "
-                    'Example: --cbkwargs=\'{"foo" : "bar"}\'',
-                    print_help=False,
-                ) from None
+        pass
 
     def run(self, args: list[str], opts: argparse.Namespace) -> None:
-        # parse arguments
         if not len(args) == 1 or not is_url(args[0]):
             raise UsageError
         url = args[0]
 
-        # prepare spidercls
         self.set_spidercls(url, opts)
 
         if self.spidercls and opts.depth > 0:

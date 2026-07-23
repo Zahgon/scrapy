@@ -6,7 +6,6 @@ from abc import abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-# working around https://github.com/sphinx-doc/sphinx/issues/10400
 from twisted.internet.defer import Deferred  # noqa: TC002
 
 from scrapy.spiders import Spider  # noqa: TC001
@@ -14,10 +13,8 @@ from scrapy.utils.job import job_dir
 from scrapy.utils.misc import build_from_crawler, load_object
 
 if TYPE_CHECKING:
-    # requires queuelib >= 1.6.2
     from queuelib.queue import BaseQueue
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -31,9 +28,6 @@ logger = logging.getLogger(__name__)
 
 
 class BaseSchedulerMeta(type):
-    """
-    Metaclass to check scheduler classes against the necessary interface
-    """
 
     def __instancecheck__(cls, instance: Any) -> bool:
         return cls.__subclasscheck__(type(instance))
@@ -50,20 +44,6 @@ class BaseSchedulerMeta(type):
 
 
 class BaseScheduler(metaclass=BaseSchedulerMeta):
-    """The scheduler component is responsible for storing requests received
-    from the engine, and feeding them back upon request (also to the engine).
-
-    The original sources of said requests are:
-
-    * Spider: ``start`` method, requests created for URLs in the ``start_urls`` attribute, request callbacks
-    * Spider middleware: ``process_spider_output`` and ``process_spider_exception`` methods
-    * Downloader middleware: ``process_request``, ``process_response`` and ``process_exception`` methods
-
-    The order in which the scheduler returns its stored requests (via the ``next_request`` method)
-    plays a great part in determining the order in which those requests are downloaded. See :ref:`request-order`.
-
-    The methods defined in this class constitute the minimal interface that the Scrapy engine will interact with.
-    """
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> Self:
@@ -125,130 +105,6 @@ class BaseScheduler(metaclass=BaseSchedulerMeta):
 
 
 class Scheduler(BaseScheduler):
-    r"""Default scheduler.
-
-    Requests are stored into priority queues
-    (:setting:`SCHEDULER_PRIORITY_QUEUE`) that sort requests by
-    :attr:`~scrapy.http.Request.priority`.
-
-    By default, memory-based priority queues are used for all requests.
-    When using :setting:`JOBDIR`, disk-based priority queues are also created,
-    and only unserializable requests are stored in the memory-based priority
-    queues. For a given priority value, requests in memory take precedence over
-    requests in disk.
-
-    Each priority queue stores requests in separate internal queues, one per
-    priority value. The memory priority queue uses
-    :setting:`SCHEDULER_MEMORY_QUEUE` queues, while the disk priority queue
-    uses :setting:`SCHEDULER_DISK_QUEUE` queues. The internal queues determine
-    :ref:`request order <request-order>` when requests have the same priority.
-    :ref:`Start requests <start-requests>` are stored into separate internal
-    queues by default, and :ref:`ordered differently <start-request-order>`.
-
-    Duplicate requests are filtered out with an instance of
-    :setting:`DUPEFILTER_CLASS`.
-
-    .. _request-order:
-
-    Request order
-    =============
-
-    With default settings, pending requests are stored in a LIFO_ queue
-    (:ref:`except for start requests <start-request-order>`). As a result,
-    crawling happens in `DFO order`_, which is usually the most convenient
-    crawl order. However, you can enforce :ref:`BFO <bfo>` or :ref:`a custom
-    order <custom-request-order>` (:ref:`except for the first few requests
-    <concurrency-v-order>`).
-
-    .. _LIFO: https://en.wikipedia.org/wiki/Stack_(abstract_data_type)
-    .. _DFO order: https://en.wikipedia.org/wiki/Depth-first_search
-
-    .. _start-request-order:
-
-    Start request order
-    -------------------
-
-    :ref:`Start requests <start-requests>` are sent in the order they are
-    yielded from :meth:`~scrapy.Spider.start`, and given the same
-    :attr:`~scrapy.http.Request.priority`, other requests take precedence over
-    start requests.
-
-    You can set :setting:`SCHEDULER_START_MEMORY_QUEUE` and
-    :setting:`SCHEDULER_START_DISK_QUEUE` to ``None`` to handle start requests
-    the same as other requests when it comes to order and priority.
-
-
-    .. _bfo:
-
-    Crawling in BFO order
-    ---------------------
-
-    If you do want to crawl in `BFO order`_, you can do it by setting the
-    following :ref:`settings <topics-settings>`:
-
-    | :setting:`DEPTH_PRIORITY` = ``1``
-    | :setting:`SCHEDULER_DISK_QUEUE` =
-      ``"scrapy.squeues.PickleFifoDiskQueue"``
-    | :setting:`SCHEDULER_MEMORY_QUEUE` = ``"scrapy.squeues.FifoMemoryQueue"``
-
-    .. _BFO order: https://en.wikipedia.org/wiki/Breadth-first_search
-
-
-    .. _custom-request-order:
-
-    Crawling in a custom order
-    --------------------------
-
-    You can manually set :attr:`~scrapy.http.Request.priority` on requests to
-    force a specific request order.
-
-
-    .. _concurrency-v-order:
-
-    Concurrency affects order
-    -------------------------
-
-    While pending requests are below the configured values of
-    :setting:`CONCURRENT_REQUESTS` or
-    :setting:`CONCURRENT_REQUESTS_PER_DOMAIN`, those requests are sent
-    concurrently.
-
-    As a result, the first few requests of a crawl may not follow the desired
-    order. Lowering those settings to ``1`` enforces the desired order except
-    for the very first request, but it significantly slows down the crawl as a
-    whole.
-
-    Job directory contents
-    ======================
-
-    .. warning:: The files that this class generates in the :ref:`job directory
-        <job-dir>` are an implementation detail, and may change without a
-        warning in a future version of Scrapy. Do not rely on the following
-        information for anything other than debugging purposes.
-
-    When using :setting:`JOBDIR`, this scheduler class:
-
-    -   Creates a directory named ``requests.queue`` inside the :ref:`job
-        directory <job-dir>`, meant to keep track of all requests stored in
-        the scheduler (i.e. not downloaded yet).
-
-    -   Generates inside that directory an ``active.json`` file with a JSON
-        representation of the state (``startprios``) of
-        :setting:`SCHEDULER_PRIORITY_QUEUE`.
-
-        The file is generated whenever the job stops (cleanly) and is loaded
-        when resuming the job.
-
-    -   Instantiates the configured :setting:`SCHEDULER_PRIORITY_QUEUE` with
-        ``requests.queue/`` as persistence directory (*key*) and
-        :setting:`SCHEDULER_DISK_QUEUE` as *downstream_queue_cls*. The priority
-        queue may create additional files and directories inside that
-        directory, directly or though instances of
-        :setting:`SCHEDULER_DISK_QUEUE`.
-
-    This scheduler class also uses the configured :setting:`DUPEFILTER_CLASS`,
-    which may also write data inside the job directory.
-    """
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> Self:
@@ -337,18 +193,10 @@ class Scheduler(BaseScheduler):
         return cast("type[BaseQueue]", load_object(cls))
 
     def has_pending_requests(self) -> bool:
-        return len(self) > 0
+        pass
 
     def open(self, spider: Spider) -> Deferred[None] | None:
-        """
-        (1) initialize the memory queue
-        (2) initialize the disk queue if the ``jobdir`` argument wasn't empty
-        (3) return the result of the dupefilter's ``open`` method
-        """
-        self.spider: Spider = spider
-        self.mqs: ScrapyPriorityQueue = self._mq()
-        self.dqs: ScrapyPriorityQueue | None = self._dq() if self.dqdir else None
-        return self.df.open()
+        pass
 
     def close(self, reason: str) -> Deferred[None] | None:
         """
@@ -385,25 +233,7 @@ class Scheduler(BaseScheduler):
         return True
 
     def next_request(self) -> Request | None:
-        """
-        Return a :class:`~scrapy.Request` object from the memory queue,
-        falling back to the disk queue if the memory queue is empty.
-        Return ``None`` if there are no more enqueued requests.
-
-        Increment the appropriate stats, such as: ``scheduler/dequeued``,
-        ``scheduler/dequeued/disk``, ``scheduler/dequeued/memory``.
-        """
-        request: Request | None = self.mqs.pop()
-        assert self.stats is not None
-        if request is not None:
-            self.stats.inc_value("scheduler/dequeued/memory")
-        else:
-            request = self._dqpop()
-            if request is not None:
-                self.stats.inc_value("scheduler/dequeued/disk")
-        if request is not None:
-            self.stats.inc_value("scheduler/dequeued")
-        return request
+        pass
 
     def __len__(self) -> int:
         """
@@ -439,43 +269,13 @@ class Scheduler(BaseScheduler):
         self.mqs.push(request)
 
     def _dqpop(self) -> Request | None:
-        if self.dqs is not None:
-            return self.dqs.pop()
-        return None
+        pass
 
     def _mq(self) -> ScrapyPriorityQueue:
-        """Create a new priority queue instance, with in-memory storage"""
-        assert self.crawler
-        assert self.pqclass
-        return build_from_crawler(
-            self.pqclass,
-            self.crawler,
-            downstream_queue_cls=self.mqclass,
-            key="",
-            start_queue_cls=self._smqclass,
-        )
+        pass
 
     def _dq(self) -> ScrapyPriorityQueue:
-        """Create a new priority queue instance, with disk storage"""
-        assert self.crawler
-        assert self.dqdir
-        assert self.pqclass
-        state = self._read_dqs_state(self.dqdir)
-        q = build_from_crawler(
-            self.pqclass,
-            self.crawler,
-            downstream_queue_cls=self.dqclass,
-            key=self.dqdir,
-            startprios=state,
-            start_queue_cls=self._sdqclass,
-        )
-        if q:
-            logger.info(
-                "Resuming crawl (%(queuesize)d requests scheduled)",
-                {"queuesize": len(q)},
-                extra={"spider": self.spider},
-            )
-        return q
+        pass
 
     def _dqdir(self, jobdir: str | None) -> str | None:
         """Return a folder name to keep disk queue state at"""
@@ -487,11 +287,7 @@ class Scheduler(BaseScheduler):
         return None
 
     def _read_dqs_state(self, dqdir: str) -> Any:
-        path = Path(dqdir, "active.json")
-        if not path.exists():
-            return ()
-        with path.open(encoding="utf-8") as f:
-            return json.load(f)
+        pass
 
     def _write_dqs_state(self, dqdir: str, state: Any) -> None:
         with Path(dqdir, "active.json").open("w", encoding="utf-8") as f:

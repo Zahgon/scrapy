@@ -76,45 +76,11 @@ _TWISTED_VERSION_MAP: dict[str, TLSVersion] = {
 
 
 class _ScrapyClientTLSOptions(ClientTLSOptions):
-    """
-    SSL Client connection creator ignoring certificate verification errors
-    (for genuinely invalid certificates or bugs in verification code).
-
-    Same as Twisted's private _sslverify.ClientTLSOptions,
-    except that VerificationError, CertificateError and ValueError
-    exceptions are caught, so that the connection is not closed, only
-    logging warnings.
-
-    Instances of this class are returned from
-    :class:`._ScrapyClientContextFactory`.
-
-    This class is used on Twisted older than 26.4.0.
-    """
 
     def _identityVerifyingInfoCallback(
         self, connection: SSL.Connection, where: int, ret: Any
     ) -> None:
-        if where & SSL.SSL_CB_HANDSHAKE_DONE:
-            try:
-                if self._hostnameIsDnsName:
-                    verify_hostname(connection, self._hostnameASCII)
-                else:
-                    verify_ip_address(connection, self._hostnameASCII)
-            except (CertificateError, VerificationError) as e:
-                logger.warning(
-                    'Remote certificate is not valid for hostname "%s"; %s',
-                    self._hostnameASCII,
-                    e,
-                )
-            except ValueError as e:
-                logger.warning(
-                    "Ignoring error while verifying certificate "
-                    'from host "%s" (exception: %r)',
-                    self._hostnameASCII,
-                    e,
-                )
-        else:
-            super()._identityVerifyingInfoCallback(connection, where, ret)  # type: ignore[misc]
+        pass
 
 
 ScrapyClientTLSOptions = create_deprecated_class(
@@ -126,61 +92,14 @@ ScrapyClientTLSOptions = create_deprecated_class(
 
 
 class _ScrapyClientTLSOptions26(ClientTLSOptions):
-    """
-    SSL Client connection creator ignoring certificate verification errors
-    (for genuinely invalid certificates or bugs in verification code).
-
-    Same as Twisted's private _sslverify.ClientTLSOptions,
-    except that VerificationError, CertificateError and ValueError
-    exceptions are caught, so that the connection is not closed, only
-    logging warnings.
-
-    Instances of this class are returned from
-    :class:`._ScrapyClientContextFactory`.
-
-    This class is used on Twisted 26.4.0 and newer.
-    """
 
     def clientConnectionForTLS(
         self, tlsProtocol: TLSMemoryBIOProtocol
     ) -> SSL.Connection:
-        """This method is needed to override the verify callback."""
-        conn = super().clientConnectionForTLS(tlsProtocol)
-        callback = self._verifyCB(self._hostnameIsDnsName, self._hostnameASCII)
-        conn.set_verify(SSL.VERIFY_PEER | SSL.VERIFY_FAIL_IF_NO_PEER_CERT, callback)
-        return conn
+        pass
 
     @staticmethod
     def _verifyCB(
         hostIsDNS: bool, hostnameASCII: str
     ) -> Callable[[SSL.Connection, X509, int, int, int], bool]:
-        svcid: ServiceID = (
-            DNS_ID(hostnameASCII) if hostIsDNS else IPAddress_ID(hostnameASCII)
-        )
-
-        def verifyCallback(
-            conn: SSL.Connection, cert: X509, err: int, depth: int, ok: int
-        ) -> bool:
-            if depth != 0:
-                # We are only verifying the leaf certificate.
-                return True
-
-            try:
-                verify_service_identity(extract_patterns(cert), [svcid], [])
-            except (CertificateError, VerificationError) as e:
-                logger.warning(
-                    'Remote certificate is not valid for hostname "%s"; %s',
-                    hostnameASCII,
-                    e,
-                )
-            except ValueError as e:
-                logger.warning(
-                    "Ignoring error while verifying certificate "
-                    'from host "%s" (exception: %r)',
-                    hostnameASCII,
-                    e,
-                )
-
-            return True
-
-        return verifyCallback
+        pass

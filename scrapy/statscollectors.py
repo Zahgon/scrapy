@@ -1,6 +1,3 @@
-"""
-Scrapy extension for collecting scraping stats
-"""
 
 from __future__ import annotations
 
@@ -60,13 +57,13 @@ class StatsCollector:
         return self._stats.get(key, default)
 
     def get_stats(self, spider: Spider | None = None) -> StatsT:
-        return self._stats
+        pass
 
     def set_value(self, key: str, value: Any, spider: Spider | None = None) -> None:
-        self._stats[key] = value
+        pass
 
     def set_stats(self, stats: StatsT, spider: Spider | None = None) -> None:
-        self._stats = stats
+        pass
 
     def inc_value(
         self, key: str, count: int = 1, start: int = 0, spider: Spider | None = None
@@ -78,10 +75,10 @@ class StatsCollector:
         self._stats[key] = max(self._stats.setdefault(key, value), value)
 
     def min_value(self, key: str, value: Any, spider: Spider | None = None) -> None:
-        self._stats[key] = min(self._stats.setdefault(key, value), value)
+        pass
 
     def clear_stats(self, spider: Spider | None = None) -> None:
-        self._stats.clear()
+        pass
 
     def open_spider(self, spider: Spider | None = None) -> None:
         pass

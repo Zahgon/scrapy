@@ -48,9 +48,6 @@ def listen_tcp(portrange: list[int], host: str, factory: ServerFactory) -> Port:
 
 
 class CallLaterOnce(Generic[_T]):
-    """Schedule a function to be called in the next reactor loop, but only if
-    it hasn't been already scheduled since the last time it ran.
-    """
 
     def __init__(self, func: Callable[_P, _T], *a: _P.args, **kw: _P.kwargs):
         self._func: Callable[_P, _T] = func
@@ -60,7 +57,6 @@ class CallLaterOnce(Generic[_T]):
         self._deferreds: list[Deferred[None]] = []
 
     def schedule(self, delay: float = 0) -> None:
-        # circular import
         from scrapy.utils.asyncio import call_later  # noqa: PLC0415
 
         if self._call is None:
@@ -71,7 +67,6 @@ class CallLaterOnce(Generic[_T]):
             self._call.cancel()
 
     def __call__(self) -> _T:
-        # circular import
         from scrapy.utils.asyncio import call_later  # noqa: PLC0415
 
         self._call = None
@@ -84,7 +79,6 @@ class CallLaterOnce(Generic[_T]):
         return result
 
     async def wait(self) -> None:
-        # circular import
         from scrapy.utils.defer import maybe_deferred_to_future  # noqa: PLC0415
 
         d: Deferred[None] = Deferred()
@@ -144,12 +138,6 @@ def set_asyncio_event_loop(event_loop_path: str | None) -> AbstractEventLoop:
     else:
         try:
             with catch_warnings():
-                # In Python 3.10.9, 3.11.1, 3.12 and 3.13, a DeprecationWarning
-                # is emitted about the lack of a current event loop, because in
-                # Python 3.14 and later `get_event_loop` will raise a
-                # RuntimeError in that event. Because our code is already
-                # prepared for that future behavior, we ignore the deprecation
-                # warning.
                 filterwarnings(
                     "ignore",
                     message="There is no current event loop",
@@ -157,10 +145,6 @@ def set_asyncio_event_loop(event_loop_path: str | None) -> AbstractEventLoop:
                 )
                 event_loop = asyncio.get_event_loop()
         except RuntimeError:
-            # `get_event_loop` raises RuntimeError when called with no asyncio
-            # event loop yet installed in the following scenarios:
-            # - Previsibly on Python 3.14 and later.
-            #   https://github.com/python/cpython/issues/100160#issuecomment-1345581902
             event_loop = asyncio.new_event_loop()
             asyncio.set_event_loop(event_loop)
     return event_loop

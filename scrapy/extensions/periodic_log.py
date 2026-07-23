@@ -15,7 +15,6 @@ if TYPE_CHECKING:
 
     from twisted.internet.task import LoopingCall
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -26,7 +25,6 @@ logger = logging.getLogger(__name__)
 
 
 class PeriodicLog:
-    """Log basic scraping stats periodically"""
 
     def __init__(
         self,
@@ -103,12 +101,7 @@ class PeriodicLog:
         return o
 
     def spider_opened(self, spider: Spider) -> None:
-        self.time_prev: datetime = datetime.now(tz=timezone.utc)
-        self.delta_prev: dict[str, int | float] = {}
-        self.stats_prev: dict[str, int | float] = {}
-
-        self.task = create_looping_call(self.log)
-        self.task.start(self.interval)
+        pass
 
     def log(self) -> None:
         data: dict[str, Any] = {}
@@ -164,6 +157,4 @@ class PeriodicLog:
         return any(p in stat_name for p in include)
 
     def spider_closed(self, spider: Spider, reason: str) -> None:
-        self.log()
-        if self.task and self.task.running:
-            self.task.stop()
+        pass

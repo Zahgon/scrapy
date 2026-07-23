@@ -1,8 +1,3 @@
-"""
-Downloader Middleware manager
-
-See documentation in docs/topics/downloader-middleware.rst
-"""
 
 from __future__ import annotations
 
@@ -65,7 +60,7 @@ class DownloaderMiddlewareManager(MiddlewareManager):
 
         @wraps(download_func)
         async def download_func_wrapped(request: Request) -> Response:
-            return await maybe_deferred_to_future(download_func(request, spider))
+            pass
 
         self._set_compat_spider(spider)
         return deferred_from_coro(self.download_async(download_func_wrapped, request))
@@ -82,8 +77,6 @@ class DownloaderMiddlewareManager(MiddlewareManager):
             )
         except Exception as ex:
             await _defer_sleep_async()
-            # either returns a request or response (which we pass to process_response())
-            # or reraises the exception
             result = await self._process_exception(ex, request)
         return await self._process_response(result, request)
 

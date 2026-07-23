@@ -13,11 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-# contracts
 class UrlContract(Contract):
-    """Contract to set the url of the request (mandatory)
-    @url http://scrapy.org
-    """
 
     name = "url"
 
@@ -27,11 +23,6 @@ class UrlContract(Contract):
 
 
 class CallbackKeywordArgumentsContract(Contract):
-    """Contract to set the keyword arguments for the request.
-    The value should be a JSON-encoded dictionary, e.g.:
-
-    @cb_kwargs {"arg1": "some value"}
-    """
 
     name = "cb_kwargs"
 
@@ -41,11 +32,6 @@ class CallbackKeywordArgumentsContract(Contract):
 
 
 class MetadataContract(Contract):
-    """Contract to set metadata arguments for the request.
-    The value should be JSON-encoded dictionary, e.g.:
-
-    @meta {"arg1": "some value"}
-    """
 
     name = "meta"
 
@@ -55,17 +41,6 @@ class MetadataContract(Contract):
 
 
 class ReturnsContract(Contract):
-    """Contract to check the output of a callback
-
-    general form:
-    @returns request(s)/item(s) [min=1 [max]]
-
-    e.g.:
-    @returns request
-    @returns request 2
-    @returns request 2 10
-    @returns request 0 10
-    """
 
     name = "returns"
     object_type_verifiers: ClassVar[dict[str | None, Callable[[Any], bool]]] = {
@@ -115,9 +90,6 @@ class ReturnsContract(Contract):
 
 
 class ScrapesContract(Contract):
-    """Contract to check presence of fields in scraped items
-    @scrapes page_name page_body
-    """
 
     name = "scrapes"
 

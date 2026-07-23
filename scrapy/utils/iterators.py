@@ -145,14 +145,10 @@ class _StreamReader:
         return result
 
     def _read_string(self, n: int = 65535) -> bytes:
-        s, e = self._ptr, self._ptr + n
-        self._ptr = e
-        return cast("bytes", self._text)[s:e]
+        pass
 
     def _read_unicode(self, n: int = 65535) -> bytes:
-        s, e = self._ptr, self._ptr + n
-        self._ptr = e
-        return cast("str", self._text)[s:e].encode("utf-8")
+        pass
 
 
 def csviter(

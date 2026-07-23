@@ -10,7 +10,6 @@ from scrapy.utils.decorators import _warn_spider_arg
 from scrapy.utils.httpobj import urlparse_cached
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -37,47 +36,17 @@ class OffsiteMiddleware:
         return o
 
     def spider_opened(self, spider: Spider) -> None:
-        self.host_regex: re.Pattern[str] = self.get_host_regex(spider)
+        pass
 
     def request_scheduled(self, request: Request, spider: Spider) -> None:
-        self.process_request(request)
+        pass
 
     @_warn_spider_arg
     def process_request(self, request: Request, spider: Spider | None = None) -> None:
-        assert self.crawler.spider
-        if (
-            request.dont_filter
-            or request.meta.get("allow_offsite")
-            or self.should_follow(request, self.crawler.spider)
-        ):
-            return
-        domain = urlparse_cached(request).hostname
-        if domain and domain not in self.domains_seen:
-            self.domains_seen.add(domain)
-            logger.debug(
-                "Filtered offsite request to %(domain)r: %(request)s",
-                {"domain": domain, "request": request},
-                extra={"spider": self.crawler.spider},
-            )
-            self.stats.inc_value("offsite/domains")
-        self.stats.inc_value("offsite/filtered")
-        raise IgnoreRequest
+        pass
 
     def should_follow(self, request: Request, spider: Spider) -> bool:
-        regex = self.host_regex
-        # hostname can be None for wrong urls (like javascript links)
-        host = urlparse_cached(request).hostname or ""
-        return bool(regex.search(host))
+        pass
 
     def get_host_regex(self, spider: Spider) -> re.Pattern[str]:
-        """Override this method to implement a different offsite policy"""
-        allowed_domains = getattr(spider, "allowed_domains", None)
-        if not allowed_domains:
-            return re.compile("")  # allow all by default
-        domains = []
-        for domain in allowed_domains:
-            if domain is None:
-                continue
-            domains.append(re.escape(domain))
-        regex = rf"^(.*\.)?({'|'.join(domains)})$"
-        return re.compile(regex)
+        pass

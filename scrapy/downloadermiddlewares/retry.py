@@ -1,11 +1,3 @@
-"""
-An extension to retry failed requests that are potentially caused by temporary
-problems such as a connection timeout or HTTP 500 error.
-
-You can change the behaviour of this middleware by modifying the scraping settings:
-RETRY_TIMES - how many times to retry a failed page
-RETRY_HTTP_CODES - which HTTP response codes to retry
-"""
 
 from __future__ import annotations
 
@@ -19,7 +11,6 @@ from scrapy.utils.python import global_object_name
 from scrapy.utils.response import response_status_message
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     import scrapy
@@ -167,12 +158,7 @@ class RetryMiddleware:
         response: Response,
         spider: scrapy.Spider | None = None,
     ) -> Request | Response:
-        if request.meta.get("dont_retry", False):
-            return response
-        if response.status in self.retry_http_codes:
-            reason = response_status_message(response.status)
-            return self._retry(request, reason) or response
-        return response
+        pass
 
     @_warn_spider_arg
     def process_exception(
@@ -181,26 +167,9 @@ class RetryMiddleware:
         exception: Exception,
         spider: scrapy.Spider | None = None,
     ) -> Request | Response | None:
-        if isinstance(exception, self.exceptions_to_retry) and not request.meta.get(
-            "dont_retry", False
-        ):
-            return self._retry(request, exception)
-        return None
+        pass
 
     def _retry(
         self, request: Request, reason: str | Exception | type[Exception]
     ) -> Request | None:
-        max_retry_times = request.meta.get("max_retry_times", self.max_retry_times)
-        priority_adjust = request.meta.get("priority_adjust", self.priority_adjust)
-        give_up_log_level = request.meta.get(
-            "give_up_log_level", self.give_up_log_level
-        )
-        assert self.crawler.spider
-        return get_retry_request(
-            request,
-            reason=reason,
-            spider=self.crawler.spider,
-            max_retry_times=max_retry_times,
-            priority_adjust=priority_adjust,
-            give_up_log_level=give_up_log_level,
-        )
+        pass

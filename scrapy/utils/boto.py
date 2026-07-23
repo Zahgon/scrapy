@@ -1,4 +1,3 @@
-"""Boto/botocore helpers"""
 
 from importlib.util import find_spec
 

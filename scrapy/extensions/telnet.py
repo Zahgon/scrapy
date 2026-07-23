@@ -1,8 +1,3 @@
-"""
-Scrapy Telnet Console extension
-
-See documentation in docs/topics/telnetconsole.rst
-"""
 
 from __future__ import annotations
 
@@ -26,7 +21,6 @@ from scrapy.utils.trackref import print_live_refs
 if TYPE_CHECKING:
     from twisted.internet.tcp import Port
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -34,8 +28,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# signal to update telnet variables
-# args: telnet_vars
 update_telnet_vars = object()
 
 
@@ -71,20 +63,13 @@ class TelnetConsole(protocol.ServerFactory):
         return cls(crawler)
 
     def start_listening(self) -> None:
-        self.port: Port = listen_tcp(self.portrange, self.host, self)
-        h = self.port.getHost()
-        logger.info(
-            "Telnet console listening on %(host)s:%(port)d",
-            {"host": h.host, "port": h.port},
-            extra={"crawler": self.crawler},
-        )
+        pass
 
     def stop_listening(self) -> None:
-        self.port.stopListening()
+        pass
 
     def protocol(self) -> telnet.TelnetTransport:
         class Portal:
-            """An implementation of IPortal"""
 
             def login(self_, credentials, mind, *interfaces):  # type: ignore[no-untyped-def]  # pylint: disable=no-self-argument
                 if not (
@@ -103,7 +88,6 @@ class TelnetConsole(protocol.ServerFactory):
         return telnet.TelnetTransport(telnet.AuthenticatingTelnetProtocol, Portal())
 
     def _get_telnet_vars(self) -> dict[str, Any]:
-        # Note: if you add entries here also update topics/telnetconsole.rst
         assert self.crawler.engine
         telnet_vars: dict[str, Any] = {
             "engine": self.crawler.engine,

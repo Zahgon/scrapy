@@ -10,18 +10,6 @@ if TYPE_CHECKING:
 
 
 class StartSpiderMiddleware(BaseSpiderMiddleware):
-    """Set :reqmeta:`is_start_request`.
-
-    .. reqmeta:: is_start_request
-
-    is_start_request
-    ----------------
-
-    :attr:`~scrapy.Request.meta` key that is set to ``True`` in :ref:`start
-    requests <start-requests>`, allowing you to tell start requests apart from
-    other requests, e.g. in :ref:`downloader middlewares
-    <topics-downloader-middleware>`.
-    """
 
     def get_processed_request(
         self, request: Request, response: Response | None

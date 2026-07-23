@@ -50,21 +50,13 @@ class Command(ScrapyCommand):
         )
 
     def _print_headers(self, headers: dict[bytes, list[bytes]], prefix: bytes) -> None:
-        for key, values in headers.items():
-            for value in values:
-                self._print_bytes(prefix + b" " + key + b": " + value)
+        pass
 
     def _print_response(self, response: Response, opts: Namespace) -> None:
-        if opts.headers:
-            assert response.request
-            self._print_headers(response.request.headers, b">")
-            print(">")
-            self._print_headers(response.headers, b"<")
-        else:
-            self._print_bytes(response.body)
+        pass
 
     def _print_bytes(self, bytes_: bytes) -> None:
-        sys.stdout.buffer.write(bytes_ + b"\n")
+        pass
 
     def run(self, args: list[str], opts: Namespace) -> None:
         if len(args) != 1 or not is_url(args[0]):
@@ -75,8 +67,6 @@ class Command(ScrapyCommand):
             cb_kwargs={"opts": opts},
             dont_filter=True,
         )
-        # by default, let the framework handle redirects,
-        # i.e. command handles all codes expect 3xx
         if not opts.no_redirect:
             request.meta["handle_httpstatus_list"] = SequenceExclude(range(300, 400))
         else:

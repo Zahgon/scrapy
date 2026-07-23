@@ -10,7 +10,6 @@ if TYPE_CHECKING:
 
 
 class BaseHttpDownloadHandler(BaseDownloadHandler, ABC):
-    """Base class for built-in HTTP download handlers."""
 
     def __init__(self, crawler: Crawler):
         super().__init__(crawler)

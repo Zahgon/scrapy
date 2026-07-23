@@ -34,11 +34,8 @@ class H2ConnectionPool:
         self._reactor = reactor
         self.settings = settings
 
-        # Store a dictionary which is used to get the respective
-        # H2ClientProtocolInstance using the  key as Tuple(scheme, hostname, port)
         self._connections: dict[ConnectionKeyT, H2ClientProtocol] = {}
 
-        # Save all requests that arrive before the connection is established
         self._pending_requests: dict[
             ConnectionKeyT, deque[Deferred[H2ClientProtocol]]
         ] = {}
@@ -51,20 +48,14 @@ class H2ConnectionPool:
         self, key: ConnectionKeyT, uri: URI, endpoint: HostnameEndpoint
     ) -> Deferred[H2ClientProtocol]:
         if key in self._pending_requests:
-            # Received a request while connecting to remote
-            # Create a deferred which will fire with the H2ClientProtocol
-            # instance
             d: Deferred[H2ClientProtocol] = Deferred()
             self._pending_requests[key].append(d)
             return d
 
-        # Check if we already have a connection to the remote
         conn = self._connections.get(key, None)
         if conn:
-            # Return this connection instance wrapped inside a deferred
             return defer.succeed(conn)
 
-        # No connection is established for the given URI
         return self._new_connection(key, uri, endpoint)
 
     def _new_connection(
@@ -91,27 +82,12 @@ class H2ConnectionPool:
     def put_connection(
         self, conn: H2ClientProtocol, key: ConnectionKeyT
     ) -> H2ClientProtocol:
-        self._connections[key] = conn
-
-        # Now as we have established a proper HTTP/2 connection
-        # we fire all the deferred's with the connection instance
-        pending_requests = self._pending_requests.pop(key, None)
-        while pending_requests:
-            d = pending_requests.popleft()
-            d.callback(conn)
-
-        return conn
+        pass
 
     def _remove_connection(
         self, errors: list[BaseException], key: ConnectionKeyT
     ) -> None:
-        self._connections.pop(key)
-
-        # Call the errback of all the pending requests for this connection
-        pending_requests = self._pending_requests.pop(key, None)
-        while pending_requests:
-            d = pending_requests.popleft()
-            d.errback(ResponseFailed(errors))
+        pass
 
     def close_connections(self) -> None:
         """Close all the HTTP/2 connections and remove them from pool."""

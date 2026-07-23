@@ -1,8 +1,3 @@
-"""
-Depth Spider Middleware
-
-See documentation in docs/topics/spider-middleware.rst
-"""
 
 from __future__ import annotations
 
@@ -15,7 +10,6 @@ from scrapy.utils.decorators import _warn_spider_arg
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Spider
@@ -71,13 +65,9 @@ class DepthMiddleware(BaseSpiderMiddleware):
         result: AsyncIterator[Any],
         spider: Spider | None = None,
     ) -> AsyncIterator[Any]:
-        if response is not None:
-            self._init_depth(response)
-        async for o in super().process_spider_output_async(response, result):
-            yield o
+        pass
 
     def _init_depth(self, response: Response) -> None:
-        # base case (depth=0)
         if "depth" not in response.meta:
             response.meta["depth"] = 0
             if self.verbose_stats:
@@ -87,7 +77,6 @@ class DepthMiddleware(BaseSpiderMiddleware):
         self, request: Request, response: Response | None
     ) -> Request | None:
         if response is None:
-            # start requests
             return request
         depth = response.meta["depth"] + 1
         request.meta["depth"] = depth

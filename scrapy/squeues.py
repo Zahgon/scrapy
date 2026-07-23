@@ -1,6 +1,3 @@
-"""
-Scheduler queues
-"""
 
 from __future__ import annotations
 
@@ -17,7 +14,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from os import PathLike
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Request
@@ -137,15 +133,9 @@ def _scrapy_non_serialization_queue(
 
 
 def _pickle_serialize(obj: Any) -> bytes:
-    try:
-        return pickle.dumps(obj, protocol=4)
-    # Both pickle.PicklingError and AttributeError can be raised by pickle.dump(s)
-    # TypeError is raised from parsel.Selector
-    except (pickle.PicklingError, AttributeError, TypeError) as e:
-        raise ValueError(str(e)) from e
+    pass
 
 
-# queue.*Queue aren't subclasses of queue.BaseQueue
 _PickleFifoSerializationDiskQueue = _serializable_queue(
     _with_mkdir(queue.FifoDiskQueue),  # type: ignore[arg-type]
     _pickle_serialize,
@@ -167,7 +157,6 @@ _MarshalLifoSerializationDiskQueue = _serializable_queue(
     marshal.loads,
 )
 
-# public queue classes
 PickleFifoDiskQueue = _scrapy_serialization_queue(_PickleFifoSerializationDiskQueue)
 PickleLifoDiskQueue = _scrapy_serialization_queue(_PickleLifoSerializationDiskQueue)
 MarshalFifoDiskQueue = _scrapy_serialization_queue(_MarshalFifoSerializationDiskQueue)

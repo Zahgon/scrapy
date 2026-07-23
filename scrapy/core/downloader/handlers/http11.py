@@ -1,4 +1,3 @@
-"""Download handlers for http and https schemes"""
 
 from __future__ import annotations
 
@@ -62,7 +61,6 @@ if TYPE_CHECKING:
     from twisted.internet.base import ReactorBase
     from twisted.internet.interfaces import IConsumer
 
-    # typing.NotRequired requires Python 3.11
     from typing_extensions import NotRequired
 
     from scrapy.crawler import Crawler
@@ -138,16 +136,6 @@ class HTTP11DownloadHandler(BaseHttpDownloadHandler):
         from twisted.internet import reactor
 
         d: Deferred[None] = self._pool.closeCachedConnections()
-        # closeCachedConnections will hang on network or server issues, so
-        # we'll manually timeout the deferred.
-        #
-        # Twisted issue addressing this problem can be found here:
-        # https://github.com/twisted/twisted/issues/7738
-        #
-        # closeCachedConnections doesn't handle external errbacks, so we'll
-        # issue a callback after `_disconnect_timeout` seconds.
-        #
-        # See also https://github.com/scrapy/scrapy/issues/2653
         delayed_call = reactor.callLater(self._disconnect_timeout, d.callback, ())
 
         try:
@@ -158,17 +146,10 @@ class HTTP11DownloadHandler(BaseHttpDownloadHandler):
 
 
 class TunnelError(Exception):
-    """An HTTP CONNECT tunnel could not be established by the proxy."""
+    pass
 
 
 class _TunnelingTCP4ClientEndpoint(TCP4ClientEndpoint):
-    """An endpoint that tunnels through proxies to allow HTTPS downloads. To
-    accomplish that, this endpoint sends an HTTP CONNECT to the proxy.
-    The HTTP CONNECT is always sent when using this endpoint, I think this could
-    be improved as the CONNECT will be redundant if the connection associated
-    with this endpoint comes from the pool and a CONNECT has already been issued
-    for it.
-    """
 
     _truncatedLength = 1000
     _responseAnswer = (
@@ -195,60 +176,13 @@ class _TunnelingTCP4ClientEndpoint(TCP4ClientEndpoint):
         self._connectBuffer: bytearray = bytearray()
 
     def requestTunnel(self, protocol: Protocol) -> Protocol:
-        """Asks the proxy to open a tunnel."""
-        assert protocol.transport
-        tunnelReq = _tunnel_request_data(
-            self._tunneledHost, self._tunneledPort, self._proxyAuthHeader
-        )
-        protocol.transport.write(tunnelReq)
-        self._protocolDataReceived = protocol.dataReceived
-        protocol.dataReceived = self.processProxyResponse  # type: ignore[method-assign]
-        self._protocol = protocol
-        return protocol
+        pass
 
     def processProxyResponse(self, data: bytes) -> None:
-        """Processes the response from the proxy. If the tunnel is successfully
-        created, notifies the client that we are ready to send requests. If not
-        raises a TunnelError.
-        """
-        assert self._protocol.transport
-        self._connectBuffer += data
-        # make sure that enough (all) bytes are consumed
-        # and that we've got all HTTP headers (ending with a blank line)
-        # from the proxy so that we don't send those bytes to the TLS layer
-        #
-        # see https://github.com/scrapy/scrapy/issues/2491
-        if b"\r\n\r\n" not in self._connectBuffer:
-            return
-        self._protocol.dataReceived = self._protocolDataReceived  # type: ignore[method-assign]
-        respm = _TunnelingTCP4ClientEndpoint._responseMatcher.match(self._connectBuffer)
-        if respm and int(respm.group("status")) == 200:
-            # set proper Server Name Indication extension
-            sslOptions = self._contextFactory.creatorForNetloc(  # type: ignore[call-arg,misc]
-                self._tunneledHost,  # type: ignore[arg-type]
-                self._tunneledPort,
-            )
-            self._protocol.transport.startTLS(sslOptions, self._protocolFactory)
-            self._tunnelReadyDeferred.callback(self._protocol)
-        else:
-            extra: Any
-            if respm:
-                extra = {
-                    "status": int(respm.group("status")),
-                    "reason": respm.group("reason").strip(),
-                }
-            else:
-                extra = data[: self._truncatedLength]
-            self._tunnelReadyDeferred.errback(
-                TunnelError(
-                    "Could not open CONNECT tunnel with proxy "
-                    f"{self._host}:{self._port} [{extra!r}]"
-                )
-            )
+        pass
 
     def connectFailed(self, reason: Failure) -> None:
-        """Propagates the errback to the appropriate deferred."""
-        self._tunnelReadyDeferred.errback(reason)
+        pass
 
     def connect(self, protocolFactory: Factory) -> Deferred[Protocol]:
         self._protocolFactory = protocolFactory
@@ -261,33 +195,10 @@ class _TunnelingTCP4ClientEndpoint(TCP4ClientEndpoint):
 def _tunnel_request_data(
     host: str, port: int, proxy_auth_header: bytes | None = None
 ) -> bytes:
-    r"""
-    Return binary content of a CONNECT request.
-
-    >>> from scrapy.utils.python import to_unicode as s
-    >>> s(_tunnel_request_data("example.com", 8080))
-    'CONNECT example.com:8080 HTTP/1.1\r\nHost: example.com:8080\r\n\r\n'
-    >>> s(_tunnel_request_data("example.com", 8080, b"123"))
-    'CONNECT example.com:8080 HTTP/1.1\r\nHost: example.com:8080\r\nProxy-Authorization: 123\r\n\r\n'
-    >>> s(_tunnel_request_data(b"example.com", "8090"))
-    'CONNECT example.com:8090 HTTP/1.1\r\nHost: example.com:8090\r\n\r\n'
-    """
-    host_value = to_bytes(host, encoding="ascii") + b":" + to_bytes(str(port))
-    tunnel_req = b"CONNECT " + host_value + b" HTTP/1.1\r\n"
-    tunnel_req += b"Host: " + host_value + b"\r\n"
-    if proxy_auth_header:
-        tunnel_req += b"Proxy-Authorization: " + proxy_auth_header + b"\r\n"
-    tunnel_req += b"\r\n"
-    return tunnel_req
+    pass
 
 
 class _TunnelingAgent(Agent):
-    """An agent that uses a ``_TunnelingTCP4ClientEndpoint`` to make HTTPS
-    downloads. It may look strange that we have chosen to subclass Agent and not
-    ProxyAgent but consider that after the tunnel is opened the proxy is
-    transparent to the client; thus the agent should behave like there is no
-    proxy involved.
-    """
 
     def __init__(
         self,
@@ -324,9 +235,6 @@ class _TunnelingAgent(Agent):
         bodyProducer: IBodyProducer | None,
         requestPath: bytes,
     ) -> Deferred[IResponse]:
-        # proxy host and port are required for HTTP pool `key`
-        # otherwise, same remote host connection request could reuse
-        # a cached tunneled connection to a different proxy
         key += self._proxyConf
         return super()._requestWithEndpoint(
             key=key,
@@ -368,8 +276,6 @@ class _ScrapyProxyAgent(Agent):
         """
         Issue a new request via the configured proxy.
         """
-        # Cache *all* connections under the same key, since we are only
-        # connecting to a single destination, the proxy:
         return self._requestWithEndpoint(
             key=(b"http-proxy", self._proxyURI.host, self._proxyURI.port),
             endpoint=self._getEndpoint(self._proxyURI),  # type: ignore[no-untyped-call]
@@ -458,7 +364,6 @@ class _ScrapyAgent:
         timeout = request.meta.get("download_timeout") or self._connectTimeout
         agent = self._get_agent(request, timeout)
 
-        # request details
         url = urldefrag(request.url)[0]
         method = to_bytes(request.method)
         headers = TxHeaders(request.headers)
@@ -472,129 +377,34 @@ class _ScrapyAgent:
             headers,
             cast("IBodyProducer", bodyproducer),
         )
-        # set download latency
         d.addCallback(self._cb_latency, request, start_time)
-        # response body is ready to be consumed
         d2: Deferred[_ResultT] = d.addCallback(self._cb_bodyready, request)
         d3: Deferred[Response] = d2.addCallback(self._cb_bodydone, url)
-        # check download timeout
         self._timeout_cl = reactor.callLater(timeout, d3.cancel)
         d3.addBoth(self._cb_timeout, request, url, timeout)
         return d3
 
     def _cb_timeout(self, result: _T, request: Request, url: str, timeout: float) -> _T:
-        if self._timeout_cl.active():
-            self._timeout_cl.cancel()
-            return result
-        # needed for HTTPS requests, otherwise _ResponseReader doesn't
-        # receive connectionLost()
-        if self._txresponse:
-            self._txresponse._transport.stopProducing()
-
-        raise DownloadTimeoutError(f"Getting {url} took longer than {timeout} seconds.")
+        pass
 
     def _cb_latency(self, result: _T, request: Request, start_time: float) -> _T:
-        request.meta["download_latency"] = monotonic() - start_time
-        return result
+        pass
 
     @staticmethod
     def _headers_from_twisted_response(response: TxResponse) -> Headers:
-        headers = Headers()
-        if response.length != UNKNOWN_LENGTH:
-            headers[b"Content-Length"] = str(response.length).encode()
-        headers.update(response.headers.getAllRawHeaders())
-        return headers
+        pass
 
     def _cb_bodyready(
         self, txresponse: TxResponse, request: Request
     ) -> _ResultT | Deferred[_ResultT]:
-        if stop_download := check_stop_download(
-            signals.headers_received,
-            self._crawler,
-            request,
-            headers=self._headers_from_twisted_response(txresponse),
-            body_length=txresponse.length,
-        ):
-            txresponse._transport.stopProducing()
-            txresponse._transport.loseConnection()
-            return {
-                "txresponse": txresponse,
-                "stop_download": stop_download,
-            }
-
-        # deliverBody hangs for responses without body
-        if cast("int", txresponse.length) == 0:
-            return {
-                "txresponse": txresponse,
-            }
-
-        maxsize = request.meta.get("download_maxsize", self._maxsize)
-        warnsize = request.meta.get("download_warnsize", self._warnsize)
-        expected_size = (
-            cast("int", txresponse.length)
-            if txresponse.length != UNKNOWN_LENGTH
-            else -1
-        )
-        fail_on_dataloss = request.meta.get(
-            "download_fail_on_dataloss", self._fail_on_dataloss
-        )
-
-        if maxsize and expected_size > maxsize:
-            warning_msg = get_maxsize_msg(
-                expected_size, maxsize, request, expected=True
-            )
-            logger.warning(warning_msg)
-            # Abort connection immediately.
-            txresponse._transport._producer.abortConnection()
-            raise DownloadCancelledError(warning_msg)
-
-        if warnsize and expected_size > warnsize:
-            logger.warning(
-                get_warnsize_msg(expected_size, warnsize, request, expected=True)
-            )
-
-        d: Deferred[_ResultT] = Deferred(partial(self._cancel, txresponse=txresponse))
-        txresponse.deliverBody(
-            _ResponseReader(
-                finished=d,
-                txresponse=txresponse,
-                request=request,
-                maxsize=maxsize,
-                warnsize=warnsize,
-                fail_on_dataloss=fail_on_dataloss,
-                crawler=self._crawler,
-                tls_verbose_logging=self._tls_verbose_logging,
-            )
-        )
-
-        # save response for timeouts
-        self._txresponse = txresponse
-
-        return d
+        pass
 
     @staticmethod
     def _cancel(_: Any, txresponse: TxResponse) -> None:
-        # Abort connection immediately.
-        txresponse._transport._producer.abortConnection()
+        pass
 
     def _cb_bodydone(self, result: _ResultT, url: str) -> Response:
-        headers = self._headers_from_twisted_response(result["txresponse"])
-        try:
-            version = result["txresponse"].version
-            protocol = f"{to_unicode(version[0])}/{version[1]}.{version[2]}"
-        except (AttributeError, TypeError, IndexError):
-            protocol = None
-        return make_response(
-            url=url,
-            status=int(result["txresponse"].code),
-            headers=headers,
-            body=result.get("body", b""),
-            flags=result.get("flags"),
-            certificate=result.get("certificate"),
-            ip_address=result.get("ip_address"),
-            protocol=protocol,
-            stop_download=result.get("stop_download"),
-        )
+        pass
 
 
 @implementer(IBodyProducer)
@@ -604,8 +414,7 @@ class _RequestBodyProducer:
         self.length = len(body)
 
     def startProducing(self, consumer: IConsumer) -> Deferred[None]:
-        consumer.write(self.body)
-        return succeed(None)
+        pass
 
     def pauseProducing(self) -> None:
         pass
@@ -644,96 +453,13 @@ class _ResponseReader(Protocol):
     def _finish_response(
         self, flags: list[str] | None = None, stop_download: StopDownload | None = None
     ) -> None:
-        self._finished.callback(
-            {
-                "txresponse": self._txresponse,
-                "body": self._bodybuf.getvalue(),
-                "flags": flags,
-                "certificate": self._certificate,
-                "ip_address": self._ip_address,
-                "stop_download": stop_download,
-            }
-        )
+        pass
 
     def connectionMade(self) -> None:
-        assert self.transport
-        if self._certificate is None:
-            with suppress(AttributeError):
-                self._certificate = ssl.Certificate(
-                    self.transport._producer.getPeerCertificate()
-                )
-
-        if self._ip_address is None:
-            self._ip_address = ipaddress.ip_address(
-                self.transport._producer.getPeer().host
-            )
-
-        if self._tls_verbose_logging:
-            connection = self.transport._producer.getHandle()
-            hostname = urlparse_cached(self._request).hostname
-            assert hostname is not None
-            _log_ssl_conn_debug_info(hostname, connection)
+        pass
 
     def dataReceived(self, data: bytes) -> None:
-        # This maybe called several times after cancel was called with buffered data.
-        if self._finished.called:
-            return
-
-        assert self.transport
-        self._bodybuf.write(data)
-        self._bytes_received += len(data)
-
-        if stop_download := check_stop_download(
-            signals.bytes_received, self._crawler, self._request, data=data
-        ):
-            self.transport.stopProducing()
-            self.transport.loseConnection()
-            self._finish_response(stop_download=stop_download)
-
-        if self._maxsize and self._bytes_received > self._maxsize:
-            logger.warning(
-                get_maxsize_msg(
-                    self._bytes_received, self._maxsize, self._request, expected=False
-                )
-            )
-            # Clear buffer earlier to avoid keeping data in memory for a long time.
-            self._bodybuf.truncate(0)
-            self._finished.cancel()
-
-        if (
-            self._warnsize
-            and self._bytes_received > self._warnsize
-            and not self._reached_warnsize
-        ):
-            self._reached_warnsize = True
-            logger.warning(
-                get_warnsize_msg(
-                    self._bytes_received, self._warnsize, self._request, expected=False
-                )
-            )
+        pass
 
     def connectionLost(self, reason: Failure = connectionDone) -> None:
-        if self._finished.called:
-            return
-
-        if reason.check(ResponseDone):
-            self._finish_response()
-            return
-
-        if reason.check(PotentialDataLoss):
-            self._finish_response(flags=["partial"])
-            return
-
-        if reason.check(ResponseFailed) and any(
-            r.check(_DataLoss)
-            for r in reason.value.reasons  # type: ignore[union-attr]
-        ):
-            if not self._fail_on_dataloss:
-                self._finish_response(flags=["dataloss"])
-                return
-
-            exc = ResponseDataLossError()
-            exc.__cause__ = reason.value
-            reason = Failure(exc)
-
-        self._finished.errback(reason)
+        pass

@@ -1,8 +1,3 @@
-"""
-HTTP basic auth downloader middleware
-
-See documentation in docs/topics/downloader-middleware.rst
-"""
 
 from __future__ import annotations
 
@@ -18,7 +13,6 @@ from scrapy.utils.decorators import _warn_spider_arg
 from scrapy.utils.url import url_is_from_any_domain
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -26,7 +20,6 @@ if TYPE_CHECKING:
 
 
 class HttpAuthMiddleware:
-    """Set Basic HTTP Authorization header."""
 
     def __init__(self) -> None:
         self._auth: bytes | None = None
@@ -52,37 +45,10 @@ class HttpAuthMiddleware:
         return o
 
     def spider_opened(self, spider: Spider) -> None:
-        usr = getattr(spider, "http_user", "")
-        pwd = getattr(spider, "http_pass", "")
-        if usr or pwd:
-            warnings.warn(
-                "Use the HTTPAUTH_USER, HTTPAUTH_PASS, and HTTPAUTH_DOMAIN settings "
-                "instead of the http_user, http_pass, and http_auth_domain spider "
-                "attributes. Support for the spider attributes will be removed in a "
-                "future version of Scrapy.",
-                category=ScrapyDeprecationWarning,
-                stacklevel=2,
-            )
-            self._auth = basic_auth_header(usr, pwd)
-            self._domain = spider.http_auth_domain  # type: ignore[attr-defined]
+        pass
 
     @_warn_spider_arg
     def process_request(
         self, request: Request, spider: Spider | None = None
     ) -> Request | Response | None:
-        if b"Authorization" in request.headers:
-            return None
-        # Per-request meta overrides
-        usr = request.meta.get("http_user", "")
-        pwd = request.meta.get("http_pass", "")
-        if usr or pwd:
-            domain = request.meta.get("http_auth_domain")
-            if not domain or url_is_from_any_domain(request.url, [domain]):
-                request.headers[b"Authorization"] = basic_auth_header(usr, pwd)
-            return None
-        # Middleware-level auth
-        if self._auth and (
-            not self._domain or url_is_from_any_domain(request.url, [self._domain])
-        ):
-            request.headers[b"Authorization"] = self._auth
-        return None
+        pass

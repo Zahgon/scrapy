@@ -1,8 +1,3 @@
-"""
-Scrapy Shell
-
-See documentation in docs/topics/shell.rst
-"""
 
 from __future__ import annotations
 
@@ -67,7 +62,6 @@ class Command(ScrapyCommand):
     def run(self, args: list[str], opts: Namespace) -> None:
         url = args[0] if args else None
         if url:
-            # first argument may be a local file
             url = guess_scheme(url)
 
         assert self.crawler_process
@@ -81,8 +75,6 @@ class Command(ScrapyCommand):
                 spider_loader, Request(url), spidercls, log_multiple=True
             )
 
-        # The crawler is created this way since the Shell manually handles the
-        # crawling engine, so the set up in the crawl method won't work
         crawler = self.crawler_process._create_crawler(spidercls)
         crawler._apply_settings()
         loop: asyncio.AbstractEventLoop | None = None
@@ -95,20 +87,15 @@ class Command(ScrapyCommand):
         shell.start(url=url, redirect=not opts.no_redirect)
 
     def _init_with_reactor(self, crawler: Crawler) -> None:
-        # Create the engine and run start_async() in the main thread
         crawler.engine = crawler._create_engine()
         _schedule_coro(crawler.engine.start_async(_start_request_processing=False))
         self._start_crawler_thread()
 
     def _init_without_reactor(self, crawler: Crawler) -> None:
-        # Create the engine and run start_async() in the event loop thread
         loop = self._get_reactorless_loop()
         self._start_crawler_thread()
 
         async def _init_engine() -> None:
-            # We may need to wait until some parts of start_async() have
-            # finished, which may need a special event in the engine and may
-            # wait until https://github.com/scrapy/scrapy/issues/6916
             crawler.engine = crawler._create_engine()
             loop.create_task(
                 crawler.engine.start_async(_start_request_processing=False)

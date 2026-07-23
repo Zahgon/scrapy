@@ -1,8 +1,3 @@
-"""
-Files Pipeline
-
-See documentation in topics/media-pipeline.rst
-"""
 
 from __future__ import annotations
 
@@ -44,7 +39,6 @@ if TYPE_CHECKING:
 
     from twisted.python.failure import Failure
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -76,7 +70,7 @@ def _md5sum(file: IO[bytes]) -> str:
 
 
 class FileException(Exception):
-    """General media error exception"""
+    pass
 
 
 class StatInfo(TypedDict, total=False):
@@ -127,16 +121,7 @@ class FSFilesStore:
     def stat_file(
         self, path: str | PathLike[str], info: MediaPipeline.SpiderInfo
     ) -> StatInfo:
-        absolute_path = self._get_filesystem_path(path)
-        try:
-            last_modified = absolute_path.stat().st_mtime
-        except OSError:
-            return {}
-
-        with absolute_path.open("rb") as f:
-            checksum = _md5sum(f)
-
-        return {"last_modified": last_modified, "checksum": checksum}
+        pass
 
     def _get_filesystem_path(self, path: str | PathLike[str]) -> Path:
         path_comps = _to_string(path).split("/")
@@ -188,26 +173,15 @@ class S3FilesStore:
 
     @staticmethod
     def _onsuccess(boto_key: dict[str, Any]) -> StatInfo:
-        checksum = boto_key["ETag"].strip('"')
-        last_modified = boto_key["LastModified"]
-        modified_stamp = time.mktime(last_modified.timetuple())
-        return {"checksum": checksum, "last_modified": modified_stamp}
+        pass
 
     def stat_file(
         self, path: str, info: MediaPipeline.SpiderInfo
     ) -> Deferred[StatInfo]:
-
-        return self._get_boto_key(path).addCallback(self._onsuccess)
+        pass
 
     def _get_boto_key(self, path: str) -> Deferred[dict[str, Any]]:
-        key_name = f"{self.prefix}{path}"
-        return deferred_from_coro(
-            run_in_thread(
-                self.s3_client.head_object,  # type: ignore[attr-defined]
-                Bucket=self.bucket,
-                Key=key_name,
-            )
-        )
+        pass
 
     def persist_file(
         self,
@@ -237,7 +211,6 @@ class S3FilesStore:
 
     def _headers_to_botocore_kwargs(self, headers: dict[str, Any]) -> dict[str, Any]:
         """Convert headers to botocore keyword arguments."""
-        # This is required while we need to support both boto and botocore.
         mapping = CaseInsensitiveDict(
             {
                 "Content-Type": "ContentType",
@@ -284,8 +257,6 @@ class GCSFilesStore:
 
     CACHE_CONTROL = "max-age=172800"
 
-    # The bucket's default object ACL will be applied to the object.
-    # Overridden from settings.FILES_STORE_GCS_ACL in FilesPipeline.from_crawler().
     POLICY = None
 
     def __init__(self, uri: str):
@@ -312,21 +283,12 @@ class GCSFilesStore:
 
     @staticmethod
     def _onsuccess(blob: Any) -> StatInfo:
-        if blob:
-            checksum = base64.b64decode(blob.md5_hash).hex()
-            last_modified = time.mktime(blob.updated.timetuple())
-            return {"checksum": checksum, "last_modified": last_modified}
-        return {}
+        pass
 
     def stat_file(
         self, path: str, info: MediaPipeline.SpiderInfo
     ) -> Deferred[StatInfo]:
-
-        blob_path = self._get_blob_path(path)
-        d: Deferred[Any] = deferred_from_coro(
-            run_in_thread(self.bucket.get_blob, blob_path)
-        )
-        return d.addCallback(self._onsuccess)
+        pass
 
     def _get_content_type(self, headers: dict[str, str] | None) -> str:
         if headers and "Content-Type" in headers:
@@ -401,45 +363,15 @@ class FTPFilesStore:
         )
 
     def _stat_file(self, path: str) -> StatInfo:
-        try:
-            with FTP() as ftp:
-                ftp.connect(self.host, self.port)
-                ftp.login(self.username, self.password)
-                if self.USE_ACTIVE_MODE:
-                    ftp.set_pasv(False)
-                file_path = f"{self.basedir}/{path}"
-                last_modified = float(ftp.voidcmd(f"MDTM {file_path}")[4:].strip())
-                m = hashlib.md5()  # noqa: S324
-                ftp.retrbinary(f"RETR {file_path}", m.update)
-            return {"last_modified": last_modified, "checksum": m.hexdigest()}
-        # The file doesn't exist
-        except Exception:
-            return {}
+        pass
 
     def stat_file(
         self, path: str, info: MediaPipeline.SpiderInfo
     ) -> Deferred[StatInfo]:
-        return deferred_from_coro(run_in_thread(self._stat_file, path))
+        pass
 
 
 class FilesPipeline(MediaPipeline):
-    """Pipeline that implements file downloading.
-
-    This pipeline tries to minimize network transfers and file processing,
-    doing stat of the files and determining if file is new, up-to-date or
-    expired.
-
-    ``new`` files are those that pipeline never processed and needs to be
-        downloaded from supplier site the first time.
-
-    ``uptodate`` files are the ones that the pipeline processed and are still
-        valid files.
-
-    ``expired`` files are those that pipeline already processed but the last
-        modification was made long time ago, so a reprocessing is recommended to
-        refresh it in case of change.
-
-    """
 
     MEDIA_NAME: str = "file"
     EXPIRES: int = 90
@@ -534,7 +466,6 @@ class FilesPipeline(MediaPipeline):
         ftp_store.USE_ACTIVE_MODE = settings.getbool("FEED_STORAGE_FTP_ACTIVE")
 
     def _get_store(self, uri: str) -> FilesStoreProtocol:
-        # to support win32 paths like: C:\\some\dir
         scheme = "file" if Path(uri).is_absolute() else urlparse(uri).scheme
         store_cls = self.STORE_SCHEMES[scheme]
         return store_cls(uri)
@@ -546,40 +477,12 @@ class FilesPipeline(MediaPipeline):
         info: MediaPipeline.SpiderInfo,
         path: str,
     ) -> FileInfo | None:
-        if not result:
-            return None  # returning None force download
-
-        last_modified = result.get("last_modified", None)
-        if not last_modified:
-            return None  # returning None force download
-
-        age_seconds = time.time() - last_modified
-        age_days = age_seconds / 60 / 60 / 24
-        if age_days > self.expires:
-            return None  # returning None force download
-
-        referer = referer_str(request)
-        logger.debug(
-            "File (uptodate): Downloaded %(medianame)s from %(request)s "
-            "referred in <%(referer)s>",
-            {"medianame": self.MEDIA_NAME, "request": request, "referer": referer},
-            extra={"spider": info.spider},
-        )
-        self.inc_stats("uptodate")
-
-        checksum = result.get("checksum", None)
-        return {
-            "url": request.url,
-            "path": path,
-            "checksum": checksum,
-            "status": "uptodate",
-        }
+        pass
 
     def media_to_download(
         self, request: Request, info: MediaPipeline.SpiderInfo, *, item: Any = None
     ) -> Deferred[FileInfo | None] | None:
         path = self.file_path(request, info=info, item=item)
-        # maybeDeferred() overloads don't seem to support a Union[_T, Deferred[_T]] return type
         dfd: Deferred[StatInfo] = maybeDeferred(self.store.stat_file, path, info)  # type: ignore[call-overload]
         dfd2: Deferred[FileInfo | None] = dfd.addCallback(
             functools.partial(self._onsuccess, request=request, info=info, path=path)
@@ -701,7 +604,6 @@ class FilesPipeline(MediaPipeline):
         await ensure_awaitable(self.store.persist_file(path, buf, info))
         return checksum
 
-    # Overridable Interface
     def get_media_requests(
         self, item: Any, info: MediaPipeline.SpiderInfo
     ) -> list[Request]:
@@ -739,16 +641,12 @@ class FilesPipeline(MediaPipeline):
     ) -> str:
         media_guid = hashlib.sha1(to_bytes(request.url)).hexdigest()  # noqa: S324
 
-        # clean it up and look at the path first
         parsed_url = urlparse_cached(request)
         media_ext = Path(parsed_url.path).suffix
 
-        # if path has no extension look at the raw  URL
         if media_ext not in mimetypes.types_map:
             media_ext = Path(request.url).suffix
 
-        # Handles empty and wild extensions by trying to guess the
-        # mime type then extension or default to empty string otherwise
         if media_ext not in mimetypes.types_map:
             media_ext = ""
             media_type = mimetypes.guess_type(request.url)[0]

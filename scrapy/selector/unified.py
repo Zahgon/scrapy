@@ -23,36 +23,10 @@ def _response_from_text(text: str | bytes, st: SelectorType | None) -> TextRespo
 
 
 class SelectorList(_ParselSelector.selectorlist_cls, object_ref):
-    """
-    The :class:`SelectorList` class is a subclass of the builtin ``list``
-    class, which provides a few additional methods.
-    """
+    pass
 
 
 class Selector(_ParselSelector, object_ref):
-    """
-    An instance of :class:`Selector` is a wrapper over response to select
-    certain parts of its content.
-
-    ``response`` is an :class:`~scrapy.http.HtmlResponse` or an
-    :class:`~scrapy.http.XmlResponse` object that will be used for selecting
-    and extracting data.
-
-    ``text`` is a unicode string or utf-8 encoded text for cases when a
-    ``response`` isn't available. Using ``text`` and ``response`` together is
-    undefined behavior.
-
-    ``type`` defines the selector type, it can be ``"html"``, ``"xml"``,
-    ``"json"``, ``"text"`` or ``None`` (default). It's passed to
-    :class:`parsel.Selector` and its meaning is defined there. However, when
-    ``type`` is ``None``, it is set to ``"xml"`` for an
-    :class:`~scrapy.http.XmlResponse` and to ``"html"`` otherwise before
-    passing it to :class:`parsel.Selector`.
-
-    .. note:: JSON selector support requires ``parsel`` 1.8.0 or higher. With
-       older versions setting ``type`` to ``"json"`` or ``"text"`` is not
-       supported.
-    """
 
     __slots__ = ["response"]
     selectorlist_cls = SelectorList

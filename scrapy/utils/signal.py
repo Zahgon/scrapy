@@ -1,4 +1,3 @@
-"""Helper functions for working with signals"""
 
 from __future__ import annotations
 
@@ -102,14 +101,7 @@ def _send_catch_log_deferred(
     **named: TypingAny,
 ) -> Generator[Deferred[TypingAny], TypingAny, list[tuple[TypingAny, TypingAny]]]:
     def logerror(failure: Failure, recv: TypingAny) -> Failure:
-        if dont_log is None or not isinstance(failure.value, dont_log):
-            logger.error(
-                "Error caught on signal handler: %(receiver)s",
-                {"receiver": recv},
-                exc_info=failure_to_exc_info(failure),
-                extra={"spider": spider},
-            )
-        return failure
+        pass
 
     dont_log = named.pop("dont_log", None)
     spider = named.get("spider")
@@ -149,7 +141,6 @@ async def send_catch_log_async(
 
     .. versionadded:: 2.14
     """
-    # note that this returns exceptions instead of Failures in the second tuple member
     if is_asyncio_available():
         return await _send_catch_log_asyncio(signal, sender, *arguments, **named)
     results = await maybe_deferred_to_future(

@@ -29,7 +29,6 @@ from scrapy.utils.ssl import _get_cert_options_version_kwargs, _get_tls_version_
 if TYPE_CHECKING:
     from twisted.internet._sslverify import ClientTLSOptions
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy.crawler import Crawler
@@ -38,22 +37,6 @@ if TYPE_CHECKING:
 
 @implementer(IPolicyForHTTPS)
 class _ScrapyClientContextFactory(BrowserLikePolicyForHTTPS):
-    """Non-peer-certificate verifying HTTPS context factory.
-
-    Uses :setting:`DOWNLOADER_CLIENT_TLS_CIPHERS`,
-    :setting:`DOWNLOAD_TLS_MIN_VERSION` and :setting:`DOWNLOAD_TLS_MAX_VERSION`
-    to configure the :class:`~twisted.internet.ssl.CertificateOptions`
-    instance.
-
-    The purpose of this custom class is to provide a ``creatorForNetloc()``
-    method that returns:
-
-    - a ``_ScrapyClientTLSOptions26`` or ``_ScrapyClientTLSOptions`` instance
-      configured based on TLS settings provided to the factory (when the
-      certificate verification is disabled);
-    - a result of ``optionsForClientTLS()`` called with those TLS settings
-      (when the certificate verification is enabled).
-    """
 
     def __init__(
         self,
@@ -90,8 +73,6 @@ class _ScrapyClientContextFactory(BrowserLikePolicyForHTTPS):
             "DOWNLOADER_CLIENT_TLS_VERBOSE_LOGGING"
         )
         tls_ciphers: str | None = crawler.settings["DOWNLOADER_CLIENT_TLS_CIPHERS"]
-        # DOWNLOADER_CLIENT_TLS_METHOD reading and handling should be also moved here
-        # when the deprecated load_context_factory_from_settings() is removed
         tls_min_ver, tls_max_ver = _get_tls_version_limits(
             crawler.settings, _TWISTED_VERSION_MAP.__getitem__
         )
@@ -109,9 +90,8 @@ class _ScrapyClientContextFactory(BrowserLikePolicyForHTTPS):
             **kwargs,
         )
 
-    # should be removed together with ScrapyClientContextFactory
     def getCertificateOptions(self) -> CertificateOptions:  # pragma: no cover
-        return self._get_cert_options()
+        pass
 
     def _get_cert_options(self) -> CertificateOptions:
         return _ScrapyCertificateOptions(**self._get_cert_options_kwargs())
@@ -127,12 +107,10 @@ class _ScrapyClientContextFactory(BrowserLikePolicyForHTTPS):
                     self.tls_min_version, self.tls_max_version
                 )
             )
-        # when ScrapyClientContextFactory is removed self._ssl_method can just be None by default
         elif self._ssl_method != SSL.SSLv23_METHOD:
             kwargs["method"] = self._ssl_method
         return kwargs
 
-    # should be removed together with ScrapyClientContextFactory
     def getContext(
         self, hostname: Any = None, port: Any = None
     ) -> SSL.Context:  # pragma: no cover
@@ -142,22 +120,7 @@ class _ScrapyClientContextFactory(BrowserLikePolicyForHTTPS):
         return self._get_cert_options().getContext()
 
     def creatorForNetloc(self, hostname: bytes, port: int) -> ClientTLSOptions:
-        if not self._verify_certificates:
-            # Our options class is needed to skip verification errors
-            if TWISTED_TLS_NEW_IMPL:
-                return _ScrapyClientTLSOptions26(
-                    self._get_cert_options()._makeTLSConnection,
-                    hostname.decode("ascii"),
-                )
-            return _ScrapyClientTLSOptions(
-                hostname.decode("ascii"),  # type: ignore[arg-type]
-                self._get_context(),  # type: ignore[arg-type]
-            )
-        # Otherwise use the normal Twisted function.
-        return optionsForClientTLS(  # type: ignore[no-any-return]
-            hostname=hostname.decode("ascii"),
-            extraCertificateOptions=self._get_cert_options_kwargs(),
-        )
+        pass
 
 
 ScrapyClientContextFactory = create_deprecated_class(
@@ -170,19 +133,6 @@ ScrapyClientContextFactory = create_deprecated_class(
 
 @implementer(IPolicyForHTTPS)
 class BrowserLikeContextFactory(_ScrapyClientContextFactory):
-    """
-    Twisted-recommended context factory for web clients.
-
-    Quoting the documentation of the :class:`~twisted.web.client.Agent` class:
-
-        The default is to use a
-        :class:`~twisted.web.client.BrowserLikePolicyForHTTPS`, so unless you
-        have special requirements you can leave this as-is.
-
-    :meth:`creatorForNetloc` is the same as
-    :class:`~twisted.web.client.BrowserLikePolicyForHTTPS` except this context
-    factory allows setting the TLS/SSL method to use.
-    """
 
     def __init__(self, *args: Any, **kwargs: Any):
         warnings.warn(
@@ -195,56 +145,19 @@ class BrowserLikeContextFactory(_ScrapyClientContextFactory):
         super().__init__(*args, **kwargs)
 
     def creatorForNetloc(self, hostname: bytes, port: int) -> ClientTLSOptions:
-        return optionsForClientTLS(  # type: ignore[no-any-return]
-            hostname=hostname.decode("ascii"),
-            extraCertificateOptions=self._get_cert_options_kwargs(),
-        )
+        pass
 
 
 @implementer(IPolicyForHTTPS)
 class _AcceptableProtocolsContextFactory:
-    """Context factory to used to override the acceptable protocols
-    to set up the :class:`OpenSSL.SSL.Context` for doing ALPN negotiation.
-    It's a private class for :class:`~.H2DownloadHandler`.
 
-    This class wraps ``creatorForNetloc()`` of another factory class, setting
-    the acceptable protocols on the :class:`.ClientTLSOptions` instance
-    returned by it. It's only needed because we support custom factories via
-    :setting:`DOWNLOADER_CLIENTCONTEXTFACTORY`.
-
-    It's a no-op on Twisted 26.4.0+, though using it with custom
-    factories on those Twisted versions may be not enough for HTTP/2 support.
-    """
-
-    # Something needs to call set_alpn_protos() for ALPN to work.
-    #
-    # Twisted < 26.4.0 does it in OpenSSLCertificateOptions._makeContext()
-    # (requires passing acceptableProtocols from the factory to
-    # OpenSSLCertificateOptions) and in TLSMemoryBIOFactory._createConnection()
-    # based on H2ClientFactory.acceptableProtocols (too late, it seems).
-    #
-    # Newer Twisted does it in OpenSSLCertificateOptions._makeContext() as
-    # well, and in OpenSSLCertificateOptions._makeTLSConnection() based on
-    # H2ClientFactory.acceptableProtocols (which now works).
-    #
-    # When we drop DOWNLOADER_CLIENTCONTEXTFACTORY it looks like we can replace
-    # all of this with _ScrapyClientContextFactory.acceptableProtocols.
 
     def __init__(self, context_factory: Any, acceptable_protocols: list[bytes]):
         self._wrapped_context_factory: Any = context_factory
         self._acceptable_protocols: list[bytes] = acceptable_protocols
 
     def creatorForNetloc(self, hostname: bytes, port: int) -> ClientTLSOptions:
-        options: ClientTLSOptions = self._wrapped_context_factory.creatorForNetloc(
-            hostname, port
-        )
-        if not TWISTED_TLS_NEW_IMPL:
-            from twisted.internet._sslverify import (  # type: ignore[attr-defined]  # noqa: PLC0415  # pylint: disable=no-name-in-module
-                _setAcceptableProtocols,
-            )
-
-            _setAcceptableProtocols(options._ctx, self._acceptable_protocols)  # type: ignore[attr-defined]
-        return options
+        pass
 
 
 AcceptableProtocolsContextFactory = create_deprecated_class(
@@ -256,15 +169,9 @@ AcceptableProtocolsContextFactory = create_deprecated_class(
 
 
 class _ScrapyCertificateOptions(CertificateOptions):
-    """A wrapper needed to add flags to the SSL context before it's used."""
 
     def _makeContext(self, skipCiphers: bool = False) -> SSL.Context:
-        if TWISTED_TLS_NEW_IMPL:
-            ctx = super()._makeContext(skipCiphers)
-        else:
-            ctx = super()._makeContext()
-        ctx.set_options(0x4)  # OP_LEGACY_SERVER_CONNECT
-        return ctx
+        pass
 
 
 def _load_context_factory_from_settings(crawler: Crawler) -> IPolicyForHTTPS:
@@ -306,9 +213,4 @@ def _load_context_factory_from_settings(crawler: Crawler) -> IPolicyForHTTPS:
 def load_context_factory_from_settings(
     settings: BaseSettings, crawler: Crawler
 ) -> IPolicyForHTTPS:  # pragma: no cover
-    warnings.warn(
-        "load_context_factory_from_settings() is deprecated.",
-        ScrapyDeprecationWarning,
-        stacklevel=2,
-    )
-    return _load_context_factory_from_settings(crawler)
+    pass

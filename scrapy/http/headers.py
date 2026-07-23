@@ -11,17 +11,13 @@ from scrapy.utils.python import to_unicode
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
 
 _RawValue: TypeAlias = bytes | str | int
 
 
-# isn't fully compatible typing-wise with either dict or CaselessDict,
-# but it needs refactoring anyway, see also https://github.com/scrapy/scrapy/pull/5146
 class Headers(CaselessDict):
-    """Case insensitive http headers dictionary"""
 
     def __init__(
         self,
@@ -88,17 +84,15 @@ class Headers(CaselessDict):
             return []
 
     def setlist(self, key: AnyStr, list_: Iterable[_RawValue]) -> None:
-        self[key] = list_
+        pass
 
     def setlistdefault(
         self, key: AnyStr, default_list: Iterable[_RawValue] = ()
     ) -> Any:
-        return self.setdefault(key, default_list)
+        pass
 
     def appendlist(self, key: AnyStr, value: Iterable[_RawValue]) -> None:
-        lst = self.getlist(key)
-        lst.extend(self.normvalue(value))
-        self[key] = lst
+        pass
 
     def items(self) -> Iterable[tuple[bytes, list[bytes]]]:  # type: ignore[override]
         return ((k, self.getlist(k)) for k in self.keys())

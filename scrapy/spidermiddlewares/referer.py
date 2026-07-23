@@ -1,7 +1,3 @@
-"""
-RefererMiddleware: populates Request referer field, based on the Response which
-originated it.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +15,6 @@ from scrapy.utils.python import _looks_like_import_path, to_unicode
 from scrapy.utils.url import strip_url
 
 if TYPE_CHECKING:
-    # typing.Self requires Python 3.11
     from typing_extensions import Self, TypedDict, Unpack
 
     from scrapy.crawler import Crawler
@@ -48,7 +43,6 @@ POLICY_SCRAPY_DEFAULT = "scrapy-default"
 
 
 class ReferrerPolicy(ABC):
-    """Abstract base class for referrer policies."""
 
     NOREFERRER_SCHEMES: tuple[str, ...] = LOCAL_SCHEMES
     name: str
@@ -96,7 +90,6 @@ class ReferrerPolicy(ABC):
         return self.strip_url(url, origin_only=True)
 
     def potentially_trustworthy(self, url: str) -> bool:
-        # Note: this does not follow https://w3c.github.io/webappsec-secure-contexts/#is-url-trustworthy
         parsed_url = urlparse(url)
         if parsed_url.scheme == "data":
             return False
@@ -107,13 +100,6 @@ class ReferrerPolicy(ABC):
 
 
 class NoReferrerPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-no-referrer
-
-    The simplest policy is "no-referrer", which specifies that no referrer information
-    is to be sent along with requests made from a particular request client to any origin.
-    The header will be omitted entirely.
-    """
 
     name: str = POLICY_NO_REFERRER
 
@@ -122,19 +108,6 @@ class NoReferrerPolicy(ReferrerPolicy):
 
 
 class NoReferrerWhenDowngradePolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-no-referrer-when-downgrade
-
-    The "no-referrer-when-downgrade" policy sends a full URL along with requests
-    from a TLS-protected environment settings object to a potentially trustworthy URL,
-    and requests from clients which are not TLS-protected to any origin.
-
-    Requests from TLS-protected clients to non-potentially trustworthy URLs,
-    on the other hand, will contain no referrer information.
-    A Referer HTTP header will not be sent.
-
-    This is a user agent's default behavior, if no policy is otherwise specified.
-    """
 
     name: str = POLICY_NO_REFERRER_WHEN_DOWNGRADE
 
@@ -145,15 +118,6 @@ class NoReferrerWhenDowngradePolicy(ReferrerPolicy):
 
 
 class SameOriginPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-same-origin
-
-    The "same-origin" policy specifies that a full URL, stripped for use as a referrer,
-    is sent as referrer information when making same-origin requests from a particular request client.
-
-    Cross-origin requests, on the other hand, will contain no referrer information.
-    A Referer HTTP header will not be sent.
-    """
 
     name: str = POLICY_SAME_ORIGIN
 
@@ -164,14 +128,6 @@ class SameOriginPolicy(ReferrerPolicy):
 
 
 class OriginPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-origin
-
-    The "origin" policy specifies that only the ASCII serialization
-    of the origin of the request client is sent as referrer information
-    when making both same-origin requests and cross-origin requests
-    from a particular request client.
-    """
 
     name: str = POLICY_ORIGIN
 
@@ -180,18 +136,6 @@ class OriginPolicy(ReferrerPolicy):
 
 
 class StrictOriginPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-strict-origin
-
-    The "strict-origin" policy sends the ASCII serialization
-    of the origin of the request client when making requests:
-    - from a TLS-protected environment settings object to a potentially trustworthy URL, and
-    - from non-TLS-protected environment settings objects to any origin.
-
-    Requests from TLS-protected request clients to non- potentially trustworthy URLs,
-    on the other hand, will contain no referrer information.
-    A Referer HTTP header will not be sent.
-    """
 
     name: str = POLICY_STRICT_ORIGIN
 
@@ -205,16 +149,6 @@ class StrictOriginPolicy(ReferrerPolicy):
 
 
 class OriginWhenCrossOriginPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-origin-when-cross-origin
-
-    The "origin-when-cross-origin" policy specifies that a full URL,
-    stripped for use as a referrer, is sent as referrer information
-    when making same-origin requests from a particular request client,
-    and only the ASCII serialization of the origin of the request client
-    is sent as referrer information when making cross-origin requests
-    from a particular request client.
-    """
 
     name: str = POLICY_ORIGIN_WHEN_CROSS_ORIGIN
 
@@ -226,22 +160,6 @@ class OriginWhenCrossOriginPolicy(ReferrerPolicy):
 
 
 class StrictOriginWhenCrossOriginPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-strict-origin-when-cross-origin
-
-    The "strict-origin-when-cross-origin" policy specifies that a full URL,
-    stripped for use as a referrer, is sent as referrer information
-    when making same-origin requests from a particular request client,
-    and only the ASCII serialization of the origin of the request client
-    when making cross-origin requests:
-
-    - from a TLS-protected environment settings object to a potentially trustworthy URL, and
-    - from non-TLS-protected environment settings objects to any origin.
-
-    Requests from TLS-protected clients to non- potentially trustworthy URLs,
-    on the other hand, will contain no referrer information.
-    A Referer HTTP header will not be sent.
-    """
 
     name: str = POLICY_STRICT_ORIGIN_WHEN_CROSS_ORIGIN
 
@@ -258,18 +176,6 @@ class StrictOriginWhenCrossOriginPolicy(ReferrerPolicy):
 
 
 class UnsafeUrlPolicy(ReferrerPolicy):
-    """
-    https://www.w3.org/TR/referrer-policy/#referrer-policy-unsafe-url
-
-    The "unsafe-url" policy specifies that a full URL, stripped for use as a referrer,
-    is sent along with both cross-origin requests
-    and same-origin requests made from a particular request client.
-
-    Note: The policy's name doesn't lie; it is unsafe.
-    This policy will leak origins and paths from TLS-protected resources
-    to insecure origins.
-    Carefully consider the impact of setting such a policy for potentially sensitive documents.
-    """
 
     name: str = POLICY_UNSAFE_URL
 
@@ -278,11 +184,6 @@ class UnsafeUrlPolicy(ReferrerPolicy):
 
 
 class DefaultReferrerPolicy(NoReferrerWhenDowngradePolicy):
-    """
-    A variant of "no-referrer-when-downgrade",
-    with the addition that "Referer" is not sent if the parent request was
-    using ``file://`` or ``s3://`` scheme.
-    """
 
     NOREFERRER_SCHEMES: tuple[str, ...] = (*LOCAL_SCHEMES, "file", "s3")
     name: str = POLICY_SCRAPY_DEFAULT
@@ -305,7 +206,6 @@ class RefererMiddleware(BaseSpiderMiddleware):
                 DefaultReferrerPolicy,
             )
         }
-        # Reference: https://www.w3.org/TR/referrer-policy/#referrer-policy-empty-string
         self.policies[""] = NoReferrerWhenDowngradePolicy
         if settings is None:
             warn(
@@ -421,7 +321,6 @@ class RefererMiddleware(BaseSpiderMiddleware):
         policy_names = [
             policy_name.strip() for policy_name in policy.lower().split(",")
         ]
-        # https://www.w3.org/TR/referrer-policy/#parse-referrer-policy-from-header
         for policy_name in policy_names[::-1]:
             if policy_name in self.policies:
                 return self.policies[policy_name]
@@ -437,7 +336,6 @@ class RefererMiddleware(BaseSpiderMiddleware):
         self, request: Request, response: Response | None
     ) -> Request | None:
         if response is None:
-            # start requests
             return request
         referrer = self.policy(response, request).referrer(response.url, request.url)
         if referrer is not None:

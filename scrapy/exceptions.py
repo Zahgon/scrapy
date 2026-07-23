@@ -1,9 +1,3 @@
-"""
-Scrapy core exceptions
-
-These exceptions are documented in docs/topics/exceptions.rst. Please don't add
-new exceptions here without documenting them there.
-"""
 
 from __future__ import annotations
 
@@ -12,33 +6,27 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from scrapy.http import Response
 
-# Internal
 
 
 class NotConfigured(Exception):
-    """Indicates a missing configuration situation"""
+    pass
 
 
 class _InvalidOutput(TypeError):
-    """
-    Indicates an invalid value has been returned by a middleware's processing method.
-    Internal and undocumented, it should not be raised or caught by user code.
-    """
+    pass
 
 
-# HTTP and crawling
 
 
 class IgnoreRequest(Exception):
-    """Indicates a decision was made not to process a request"""
+    pass
 
 
 class DontCloseSpider(Exception):
-    """Request the spider not to be closed yet"""
+    pass
 
 
 class CloseSpider(Exception):
-    """Raise this from callbacks to request the spider to be closed"""
 
     def __init__(self, reason: str = "cancelled"):
         super().__init__()
@@ -46,11 +34,6 @@ class CloseSpider(Exception):
 
 
 class StopDownload(Exception):
-    """
-    Stop the download of the body for a given response.
-    The 'fail' boolean parameter indicates whether or not the resulting partial response
-    should be handled by the request errback. Note that 'fail' is a keyword-only argument.
-    """
 
     response: Response | None
 
@@ -60,38 +43,36 @@ class StopDownload(Exception):
 
 
 class DownloadConnectionRefusedError(Exception):
-    """Indicates that a connection was refused by the server."""
+    pass
 
 
 class CannotResolveHostError(Exception):
-    """Indicates that the provided hostname cannot be resolved."""
+    pass
 
 
 class DownloadTimeoutError(Exception):
-    """Indicates that a request download has timed out."""
+    pass
 
 
 class DownloadCancelledError(Exception):
-    """Indicates that a request download was cancelled."""
+    pass
 
 
 class DownloadFailedError(Exception):
-    """Indicates that a request download has failed."""
+    pass
 
 
 class ResponseDataLossError(Exception):
-    """Indicates that Scrapy couldn't get a complete response."""
+    pass
 
 
 class UnsupportedURLSchemeError(Exception):
-    """Indicates that the URL scheme is not supported."""
+    pass
 
 
-# Items
 
 
 class DropItem(Exception):
-    """Drop item from the item pipeline"""
 
     def __init__(self, message: str, log_level: str | None = None):
         super().__init__(message)
@@ -99,14 +80,12 @@ class DropItem(Exception):
 
 
 class NotSupported(Exception):
-    """Indicates a feature or method is not supported"""
+    pass
 
 
-# Commands
 
 
 class UsageError(Exception):
-    """To indicate a command-line usage error"""
 
     def __init__(self, *a: Any, **kw: Any):
         self.print_help = kw.pop("print_help", True)
@@ -114,10 +93,8 @@ class UsageError(Exception):
 
 
 class ScrapyDeprecationWarning(Warning):
-    """Warning category for deprecated features, since the default
-    :exc:`DeprecationWarning` is silenced.
-    """
+    pass
 
 
 class ContractFail(AssertionError):
-    """Error raised in case of a failing contract"""
+    pass

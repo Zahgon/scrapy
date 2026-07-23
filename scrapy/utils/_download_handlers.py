@@ -1,4 +1,3 @@
-"""Utils for built-in HTTP download handlers."""
 
 from __future__ import annotations
 
@@ -39,7 +38,6 @@ if TYPE_CHECKING:
 
 
 class NullCookieJar(CookieJar):  # pragma: no cover
-    """A CookieJar that rejects all cookies."""
 
     def extract_cookies(self, response: HTTPResponse, request: ULRequest) -> None:
         pass

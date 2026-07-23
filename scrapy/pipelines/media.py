@@ -31,7 +31,6 @@ from scrapy.utils.python import global_object_name
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    # typing.Self requires Python 3.11
     from typing_extensions import Self
 
     from scrapy import Spider
@@ -106,15 +105,7 @@ class MediaPipeline(ABC):
         base_class_name: str | None = None,
         settings: Settings | None = None,
     ) -> str:
-        class_name = self.__class__.__name__
-        formatted_key = f"{class_name.upper()}_{key}"
-        if (
-            not base_class_name
-            or class_name == base_class_name
-            or (settings and not settings.get(formatted_key))
-        ):
-            return key
-        return formatted_key
+        pass
 
     @classmethod
     def from_crawler(cls, crawler: Crawler) -> Self:
@@ -157,7 +148,6 @@ class MediaPipeline(ABC):
         request.callback = NO_CALLBACK
         request.errback = None
 
-        # Return cached result if request was already seen
         if fp in info.downloaded:
             await _defer_sleep_async()
             cached_result = info.downloaded[fp]
@@ -167,17 +157,14 @@ class MediaPipeline(ABC):
                 cached_result.raiseException()
             return cached_result
 
-        # Otherwise, wait for result
         wad: Deferred[FileInfo] = Deferred()
         if eb:
             wad.addErrback(eb)
         info.waiting[fp].append(wad)
 
-        # Check if request is downloading right now to avoid doing it twice
         if fp in info.downloading:
             return await maybe_deferred_to_future(wad)
 
-        # Download request checking media_to_download hook output first
         info.downloading.add(fp)
         await _defer_sleep_async()
         result: FileInfo | Failure
@@ -186,10 +173,8 @@ class MediaPipeline(ABC):
                 self.media_to_download(request, info, item=item)
             )
             if file_info:
-                # got a result without downloading
                 result = file_info
             else:
-                # download the result
                 result = await self._check_media_to_download(request, info, item=item)
         except Exception:
             result = Failure()
@@ -228,29 +213,10 @@ class MediaPipeline(ABC):
         self, result: FileInfo | Failure, fp: bytes, info: SpiderInfo
     ) -> None:
         if isinstance(result, Failure):
-            # minimize cached information for failure
             result.cleanFailure()
             result.frames.clear()
             if TWISTED_FAILURE_HAS_STACK:
                 result.stack.clear()
-            # This code fixes a memory leak by avoiding to keep references to
-            # the Request and Response objects on the Media Pipeline cache.
-            #
-            # What happens when the media_downloaded callback raises an
-            # exception, for example a FileException('download-error') when
-            # the Response status code is not 200 OK, is that the original
-            # StopIteration exception (which in turn contains the failed
-            # Response and by extension, the original Request) gets encapsulated
-            # within the FileException context.
-            #
-            # Originally, Scrapy was using twisted.internet.defer.returnValue
-            # inside functions decorated with twisted.internet.defer.inlineCallbacks,
-            # encapsulating the returned Response in a _DefGen_Return exception
-            # instead of a StopIteration.
-            #
-            # To avoid keeping references to the Response and therefore Request
-            # objects on the Media Pipeline cache, we should wipe the context of
-            # the encapsulated exception when it is a StopIteration instance
             context = getattr(result.value, "__context__", None)
             if isinstance(context, StopIteration):
                 assert result.value is not None
@@ -264,7 +230,6 @@ class MediaPipeline(ABC):
             else:
                 call_later(_DEFER_DELAY, wad.callback, result)
 
-    # Overridable Interface
     @abstractmethod
     def media_to_download(
         self, request: Request, info: SpiderInfo, *, item: Any = None

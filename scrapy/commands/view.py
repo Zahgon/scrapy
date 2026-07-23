@@ -22,7 +22,4 @@ class Command(fetch.Command):
         parser.add_argument("--headers", help=argparse.SUPPRESS)
 
     def _print_response(self, response: Response, opts: argparse.Namespace) -> None:
-        if not isinstance(response, TextResponse):
-            logger.error("Cannot view a non-text response.")
-            return
-        open_in_browser(response)
+        pass

@@ -29,7 +29,6 @@ logger = logging.getLogger(__name__)
 _T = TypeVar("_T")
 
 
-# common
 
 
 def _get_tls_version_limit(
@@ -53,7 +52,6 @@ def _get_tls_version_limits(
     )
 
 
-# stdlib ssl module utils
 
 _STDLIB_VERSION_MAP: dict[str, ssl.TLSVersion] = {
     "TLSv1.0": ssl.TLSVersion.TLSv1,
@@ -112,13 +110,11 @@ def _log_sslobj_debug_info(sslobj: ssl.SSLObject) -> None:
         f" cipher {cipher[0] if cipher else None}"
     )
     if cert := sslobj.getpeercert():
-        # Not available without certificate verification
         logger.debug(
             f'SSL connection certificate: issuer "{cert["issuer"]}", subject "{cert["subject"]}"'
         )
 
 
-# pyOpenSSL utils
 
 
 def _ffi_buf_to_string(buf: Any) -> str:
@@ -126,17 +122,10 @@ def _ffi_buf_to_string(buf: Any) -> str:
 
 
 def ffi_buf_to_string(buf: Any) -> str:  # pragma: no cover
-    warnings.warn(
-        "ffi_buf_to_string() is deprecated.",
-        ScrapyDeprecationWarning,
-        stacklevel=2,
-    )
-    return ffi_buf_to_string(buf)
+    pass
 
 
 def _x509name_to_string(x509name: X509Name) -> str:
-    # from OpenSSL.crypto.X509Name.__repr__
-    # only used on pyOpenSSL < 24.3.0
     result_buffer: Any = pyOpenSSLutil.ffi.new("char[]", 512)
     pyOpenSSLutil.lib.X509_NAME_oneline(
         x509name._name, result_buffer, len(result_buffer)
@@ -145,18 +134,11 @@ def _x509name_to_string(x509name: X509Name) -> str:
 
 
 def x509name_to_string(x509name: X509Name) -> str:  # pragma: no cover
-    warnings.warn(
-        "x509name_to_string() is deprecated.",
-        ScrapyDeprecationWarning,
-        stacklevel=2,
-    )
-    return _x509name_to_string(x509name)
+    pass
 
 
 def _get_temp_key_info(ssl_object: Any) -> str | None:
-    # adapted from OpenSSL apps/s_cb.c::ssl_print_tmp_key()
     if not hasattr(pyOpenSSLutil.lib, "SSL_get_server_tmp_key"):
-        # removed in cryptography 40.0.0 (required starting from pyOpenSSL 23.1.0)
         return None
     temp_key_p = pyOpenSSLutil.ffi.new("EVP_PKEY **")
     if not pyOpenSSLutil.lib.SSL_get_server_tmp_key(ssl_object, temp_key_p):
@@ -189,12 +171,7 @@ def _get_temp_key_info(ssl_object: Any) -> str | None:
 
 
 def get_temp_key_info(ssl_object: Any) -> str | None:  # pragma: no cover
-    warnings.warn(
-        "get_temp_key_info() is deprecated. It's also a no-op with cryptography 40.0.0+.",
-        ScrapyDeprecationWarning,
-        stacklevel=2,
-    )
-    return _get_temp_key_info(ssl_object)
+    pass
 
 
 def get_openssl_version() -> str:
@@ -229,7 +206,6 @@ def _log_ssl_conn_debug_info(hostname: str, connection: OpenSSL.SSL.Connection) 
         logger.debug("SSL temp key: %s", key_info)
 
 
-# Twisted-specific
 
 
 class _CertificateOptionsVersionKwargs(TypedDict, total=False):
@@ -246,7 +222,6 @@ def _get_cert_options_version_kwargs(
     result: _CertificateOptionsVersionKwargs = {}
     if max_version:
         if TWISTED_TLS_LIMITS_OFFBY1:
-            # lowerMaximumSecurityTo is treated as 1 version lower than the passed one
             versions = list(TLSVersion.iterconstants())
             max_index = versions.index(max_version)
             if max_index + 1 >= len(versions):
@@ -256,10 +231,7 @@ def _get_cert_options_version_kwargs(
             max_version = versions[max_index + 1]
         result["lowerMaximumSecurityTo"] = max_version
     if min_version:
-        # We cannot pass both insecurelyLowerMinimumTo and raiseMinimumTo,
-        # so we need to know the direction.
 
-        # 1.0 in Twisted 22.8.0 and older, 1.2 in Twisted 22.10.0 and newer
         default_min = CertificateOptions._defaultMinimumTLSVersion
         if min_version < default_min:
             result["insecurelyLowerMinimumTo"] = min_version

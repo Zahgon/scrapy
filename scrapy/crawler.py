@@ -92,7 +92,6 @@ class Crawler:
 
     def _update_root_log_handler(self) -> None:
         if get_scrapy_root_handler() is not None:
-            # scrapy root handler already installed: update it with new settings
             install_scrapy_root_handler(self.settings)
 
     def _apply_settings(self) -> None:
@@ -112,26 +111,18 @@ class Crawler:
 
         use_reactor = self.settings.getbool("TWISTED_REACTOR_ENABLED")
         if use_reactor:
-            # We either install a reactor or expect one to be installed.
             reactor_class: str = self.settings["TWISTED_REACTOR"]
             event_loop: str = self.settings["ASYNCIO_EVENT_LOOP"]
             if self._init_reactor:
-                # We need to install a reactor.
-                # This needs to be done after the spider settings are merged,
-                # but before something imports twisted.internet.reactor.
                 if reactor_class:
-                    # Install a specific reactor.
                     install_reactor(reactor_class, event_loop)
                 else:
-                    # Install the default one.
                     from twisted.internet import reactor  # noqa: F401
             elif not is_reactor_installed():
-                # We need a reactor to be already installed.
                 raise RuntimeError(
                     "We expected a Twisted reactor to be installed but it isn't."
                 )
             if reactor_class:
-                # We need to check that the correct reactor is installed.
                 verify_installed_reactor(reactor_class)
                 if is_asyncio_reactor_installed() and event_loop:
                     verify_installed_asyncio_event_loop(event_loop)
@@ -139,7 +130,6 @@ class Crawler:
             if self._init_reactor or reactor_class:
                 log_reactor_info()
         else:
-            # We expect a reactor to not be installed.
             if is_reactor_installed():
                 raise RuntimeError(
                     "TWISTED_REACTOR_ENABLED is False but a Twisted reactor is installed."
@@ -169,9 +159,6 @@ class Crawler:
             )
         self.settings["DOWNLOAD_HANDLERS_BASE"]["ftp"] = None
 
-    # Cannot use @deferred_f_from_coro_f because that relies on the reactor
-    # being installed already, which is done within _apply_settings(), inside
-    # this method.
     @inlineCallbacks
     def crawl(self, *args: Any, **kwargs: Any) -> Generator[Deferred[Any], Any, None]:
         """Start the crawler by instantiating its spider class with the given
@@ -268,12 +255,7 @@ class Crawler:
         return None
 
     def get_addon(self, cls: type[_T]) -> _T | None:
-        """Return the run-time instance of an :ref:`add-on <topics-addons>` of
-        the specified class or a subclass, or ``None`` if none is found.
-
-        .. versionadded:: 2.12
-        """
-        return self._get_component(cls, self.addons.addons)
+        pass
 
     def get_downloader_middleware(self, cls: type[_T]) -> _T | None:
         """Return the run-time instance of a :ref:`downloader middleware
@@ -357,9 +339,7 @@ class CrawlerRunnerBase(ABC):
 
     @property
     def crawlers(self) -> set[Crawler]:
-        """Set of :class:`crawlers <scrapy.crawler.Crawler>` started by
-        :meth:`crawl` and managed by this class."""
-        return self._crawlers
+        pass
 
     def create_crawler(
         self, crawler_or_spidercls: type[Spider] | str | Crawler
@@ -403,20 +383,6 @@ class CrawlerRunnerBase(ABC):
 
 
 class CrawlerRunner(CrawlerRunnerBase):
-    """
-    This is a convenient helper class that keeps track of, manages and runs
-    crawlers inside an already setup :mod:`~twisted.internet.reactor`.
-
-    The CrawlerRunner object must be instantiated with a
-    :class:`~scrapy.settings.Settings` object.
-
-    This class shouldn't be needed (since Scrapy is responsible of using it
-    accordingly) unless writing scripts that manually handle the crawling
-    process. See :ref:`run-from-script` for an example.
-
-    This class provides Deferred-based APIs. Use :class:`AsyncCrawlerRunner`
-    for modern coroutine APIs.
-    """
 
     def __init__(self, settings: dict[str, Any] | Settings | None = None):
         super().__init__(settings)
@@ -500,27 +466,6 @@ class CrawlerRunner(CrawlerRunnerBase):
 
 
 class AsyncCrawlerRunner(CrawlerRunnerBase):
-    """
-    This is a convenient helper class that keeps track of, manages and runs
-    crawlers inside an already setup :mod:`~twisted.internet.reactor` or
-    asyncio event loop.
-
-    The AsyncCrawlerRunner object must be instantiated with a
-    :class:`~scrapy.settings.Settings` object.
-
-    When the :setting:`TWISTED_REACTOR_ENABLED` setting is set to ``True``,
-    this class requires a reactor to be installed and uses it, otherwise it
-    requires a reactor to not be installed but requires an asyncio event loop
-    to be installed and uses it.
-
-    This class shouldn't be needed (since Scrapy is responsible of using it
-    accordingly) unless writing scripts that manually handle the crawling
-    process. See :ref:`run-from-script` for an example.
-
-    This class provides coroutine APIs. It requires
-    :class:`~twisted.internet.asyncioreactor.AsyncioSelectorReactor` when used
-    with a reactor.
-    """
 
     def __init__(self, settings: dict[str, Any] | Settings | None = None):
         super().__init__(settings)
@@ -587,13 +532,9 @@ class AsyncCrawlerRunner(CrawlerRunnerBase):
             raise  # re-raise so asyncio still logs it to stderr naturally
 
     def _done(self, task: asyncio.Task[None], crawler: Crawler) -> None:
-        self._active.discard(task)
-        self.crawlers.discard(crawler)
-        self.bootstrap_failed |= not getattr(crawler, "spider", None)
+        pass
 
     def _crawl(self, crawler: Crawler, *args: Any, **kwargs: Any) -> asyncio.Task[None]:
-        # At this point the asyncio loop has been installed either by the user
-        # or by AsyncCrawlerProcess (but it isn't running yet, so no asyncio.create_task()).
         loop = asyncio.get_event_loop()
         self.crawlers.add(crawler)
 
@@ -640,33 +581,18 @@ class CrawlerProcessBase(CrawlerRunnerBase):
         raise NotImplementedError
 
     def _signal_shutdown(self, signum: int, _: Any) -> None:
-        from twisted.internet import reactor
-
-        install_shutdown_handlers(self._signal_kill)
-        self._log_shutdown(signum)
-        reactor.callFromThread(self._graceful_stop_reactor)
+        pass
 
     def _signal_kill(self, signum: int, _: Any) -> None:
-        from twisted.internet import reactor
-
-        install_shutdown_handlers(signal.SIG_IGN)
-        self._log_kill(signum)
-        reactor.callFromThread(self._stop_reactor)
+        pass
 
     @staticmethod
     def _log_shutdown(signum: int) -> None:
-        signame = signal_names[signum]
-        logger.info(
-            "Received %(signame)s, shutting down gracefully. Send again to force ",
-            {"signame": signame},
-        )
+        pass
 
     @staticmethod
     def _log_kill(signum: int) -> None:
-        signame = signal_names[signum]
-        logger.info(
-            "Received %(signame)s twice, forcing unclean shutdown", {"signame": signame}
-        )
+        pass
 
     def _setup_reactor(self, install_signal_handlers: bool) -> None:
         from twisted.internet import reactor
@@ -694,8 +620,6 @@ class CrawlerProcessBase(CrawlerRunnerBase):
 
         resolver_class = load_object(resolver_cls_path)
 
-        # We pass self, which is CrawlerProcess, instead of Crawler here,
-        # which works because the default resolvers only use crawler.settings.
         resolver = build_from_crawler(resolver_class, self, reactor=reactor)  # type: ignore[call-overload]
         resolver.install_on_reactor()
         tp = reactor.getThreadPool()
@@ -712,45 +636,13 @@ class CrawlerProcessBase(CrawlerRunnerBase):
 
     @inlineCallbacks
     def _graceful_stop_reactor(self) -> Generator[Deferred[Any], Any, None]:
-        try:
-            yield self._stop_dfd()
-        finally:
-            self._stop_reactor()
+        pass
 
     def _stop_reactor(self, _: Any = None) -> None:
-        from twisted.internet import reactor
-
-        # raised if already stopped or in shutdown stage
-        with contextlib.suppress(RuntimeError):
-            reactor.stop()
+        pass
 
 
 class CrawlerProcess(CrawlerProcessBase, CrawlerRunner):
-    """
-    A class to run multiple scrapy crawlers in a process simultaneously.
-
-    This class extends :class:`~scrapy.crawler.CrawlerRunner` by adding support
-    for starting a :mod:`~twisted.internet.reactor` and handling shutdown
-    signals, like the keyboard interrupt command Ctrl-C. It also configures
-    top-level logging.
-
-    This utility should be a better fit than
-    :class:`~scrapy.crawler.CrawlerRunner` if you aren't running another
-    :mod:`~twisted.internet.reactor` within your application.
-
-    The CrawlerProcess object must be instantiated with a
-    :class:`~scrapy.settings.Settings` object.
-
-    :param install_root_handler: whether to install root logging handler
-        (default: True)
-
-    This class shouldn't be needed (since Scrapy is responsible of using it
-    accordingly) unless writing scripts that manually handle the crawling
-    process. See :ref:`run-from-script` for an example.
-
-    This class provides Deferred-based APIs. Use :class:`AsyncCrawlerProcess`
-    for modern coroutine APIs.
-    """
 
     def __init__(
         self,
@@ -769,7 +661,7 @@ class CrawlerProcess(CrawlerProcessBase, CrawlerRunner):
         return Crawler(spidercls, self.settings, init_reactor=init_reactor)
 
     def _stop_dfd(self) -> Deferred[Any]:
-        return self.stop()
+        pass
 
     def start(
         self, stop_after_crawl: bool = True, install_signal_handlers: bool = True
@@ -792,7 +684,6 @@ class CrawlerProcess(CrawlerProcessBase, CrawlerRunner):
 
         if stop_after_crawl:
             d = self.join()
-            # Don't start the reactor if the deferreds are already fired
             if d.called:
                 return
             d.addBoth(self._stop_reactor)
@@ -802,36 +693,6 @@ class CrawlerProcess(CrawlerProcessBase, CrawlerRunner):
 
 
 class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
-    """
-    A class to run multiple scrapy crawlers in a process simultaneously.
-
-    This class extends :class:`~scrapy.crawler.AsyncCrawlerRunner` by adding support
-    for starting a :mod:`~twisted.internet.reactor` and handling shutdown
-    signals, like the keyboard interrupt command Ctrl-C. It also configures
-    top-level logging.
-
-    This utility should be a better fit than
-    :class:`~scrapy.crawler.AsyncCrawlerRunner` if you aren't running another
-    :mod:`~twisted.internet.reactor` within your application.
-
-    The AsyncCrawlerProcess object must be instantiated with a
-    :class:`~scrapy.settings.Settings` object.
-
-    When the :setting:`TWISTED_REACTOR_ENABLED` setting is set to ``True``,
-    this class installs a reactor and uses it, otherwise it requires a reactor
-    to not be installed but installs an asyncio event loop and uses it.
-
-    :param install_root_handler: whether to install root logging handler
-        (default: True)
-
-    This class shouldn't be needed (since Scrapy is responsible of using it
-    accordingly) unless writing scripts that manually handle the crawling
-    process. See :ref:`run-from-script` for an example.
-
-    This class provides coroutine APIs. It requires
-    :class:`~twisted.internet.asyncioreactor.AsyncioSelectorReactor` when used
-    with a reactor.
-    """
 
     def __init__(
         self,
@@ -842,11 +703,6 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
         logger.debug("Using AsyncCrawlerProcess")
         self._reactorless_loop: asyncio.AbstractEventLoop | None = None
         self._reactor_import_hook: ReactorImportHook | None = None
-        # We want the asyncio event loop to be installed early, so that it's
-        # always the correct one. And as we do that, we can also install the
-        # reactor here.
-        # The ASYNCIO_EVENT_LOOP setting cannot be overridden by add-ons and
-        # spiders when using AsyncCrawlerProcess.
         loop_path = self.settings["ASYNCIO_EVENT_LOOP"]
         if not self.settings.getbool("TWISTED_REACTOR_ENABLED"):
             if is_reactor_installed():
@@ -856,9 +712,6 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
             self._reactorless_loop = set_asyncio_event_loop(loop_path)
             self._reactor_import_hook = install_reactor_import_hook()
         elif is_reactor_installed():
-            # The user could install a reactor before this class is instantiated.
-            # We need to make sure the reactor is the correct one and the loop
-            # type matches the setting.
             verify_installed_reactor(_asyncio_reactor_path)
             if loop_path:
                 verify_installed_asyncio_event_loop(loop_path)
@@ -868,7 +721,7 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
         self._reactorless_main_task: asyncio.Future[None] | None = None
 
     def _stop_dfd(self) -> Deferred[Any]:
-        return deferred_from_coro(self.stop())
+        pass
 
     def start(
         self, stop_after_crawl: bool = True, install_signal_handlers: bool = True
@@ -900,56 +753,10 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
     def _start_asyncio(
         self, stop_after_crawl: bool, install_signal_handlers: bool
     ) -> None:
-        # We cannot use asyncio.run() here, because we can't let it handle the
-        # loop lifetime: _crawl() needs a loop (which we create in __init__()),
-        # because crawl() returns a Task.
-        # So we reproduce a part of asyncio.runners.Runner that is useful to us.
 
-        # Normal workflow:
-        # 1. _start_asyncio() creates a task for self.join() and calls _run_loop()
-        # 2. _run_loop() calls loop.run_until_complete(main_task)
-        # 3. Crawling tasks start and finish
-        # 4. join() completes, loop.run_until_complete() and thus _run_loop() return
-        # 5. _start_asyncio() calls _close_loop()
-        # 6. _close_loop() does finalization and calls loop.close()
 
-        # Normal workflow with stop_after_crawl=False:
-        # 1. _start_asyncio() creates a simple future and calls _run_loop()
-        # 2. _run_loop() calls loop.run_until_complete(main_task)
-        # 3. Crawling tasks start and finish
-        # 4. _run_loop() blocks until the loop is stopped externally or the
-        #    future is cancelled via Ctrl-C
-        # 5. (after _run_loop() returns)  _start_asyncio() calls _close_loop()
-        # 6. _close_loop() does finalization and calls loop.close()
 
-        # Workflow with Ctrl-C pressed once:
-        # 1. While loop.run_until_complete() blocks, _signal_shutdown_reactorless()
-        #    is called
-        # 2. _signal_shutdown_reactorless() calls _shutdown_graceful_reactorless()
-        #    (via call_soon_threadsafe())
-        # 3. _shutdown_graceful_reactorless() calls stop()
-        # 4. For stop_after_crawl=True: crawl tasks finish, join() completes,
-        #    loop.run_until_complete() and thus _run_loop() return
-        #    For stop_after_crawl=False: _shutdown_graceful_reactorless() waits
-        #    for crawl tasks via join(), then cancels the main task,
-        #    loop.run_until_complete() raises CancelledError, _run_loop() returns
-        # 5. _start_asyncio() calls _close_loop()
-        # 6. _close_loop() does finalization and calls loop.close()
 
-        # Workflow with Ctrl-C pressed twice:
-        # 1. While loop.run_until_complete() blocks, _signal_shutdown_reactorless()
-        #    is called
-        # 2. _signal_shutdown_reactorless() calls _shutdown_graceful_reactorless()
-        #    (via call_soon_threadsafe()) and installs _signal_kill_reactorless()
-        #    as the next handler
-        # 3. Before _shutdown_graceful_reactorless() completes,
-        #    _signal_kill_reactorless() is called
-        # 4. _signal_kill_reactorless() cancels the main task
-        #    (via call_soon_threadsafe())
-        # 5. loop.run_until_complete() raises CancelledError, _run_loop() returns
-        # 6. _start_asyncio() calls _close_loop()
-        # 7. _close_loop() cancels all pending tasks (including
-        #    _shutdown_graceful_reactorless()), does finalization and calls loop.close()
 
         loop = self._reactorless_loop
         assert loop
@@ -968,7 +775,6 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
             self._close_loop()
 
     def _run_loop(self, install_signal_handlers: bool) -> None:
-        # similar to asyncio.runners.Runner.run()
         if install_signal_handlers:
             install_shutdown_handlers(self._signal_shutdown_reactorless)
         assert self._reactorless_loop
@@ -976,7 +782,6 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
         self._reactorless_loop.run_until_complete(self._reactorless_main_task)
 
     def _close_loop(self) -> None:
-        # Similar to asyncio.runners.Runner.close()
         loop = self._reactorless_loop
         assert loop
         try:
@@ -984,7 +789,6 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
             loop.run_until_complete(loop.shutdown_asyncgens())
             loop.run_until_complete(loop.shutdown_default_executor())
         finally:
-            # loop.close() can raise, so we uninstall the hook first
             if self._reactor_import_hook:  # pragma: no branch
                 uninstall_reactor_import_hook(self._reactor_import_hook)
                 self._reactor_import_hook = None
@@ -995,7 +799,6 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
 
     @staticmethod
     def _cancel_all_tasks(loop: asyncio.AbstractEventLoop) -> None:
-        # copy of asyncio.runners._cancel_all_tasks()
         to_cancel = asyncio.all_tasks(loop)
         if not to_cancel:
             return
@@ -1018,36 +821,20 @@ class AsyncCrawlerProcess(CrawlerProcessBase, AsyncCrawlerRunner):
                 )
 
     def _signal_shutdown_reactorless(self, signum: int, _: Any) -> None:
-        install_shutdown_handlers(self._signal_kill_reactorless)
-        self._log_shutdown(signum)
-        if (loop := self._reactorless_loop) is None:
-            return
-
-        loop.call_soon_threadsafe(self._create_shutdown_task)
+        pass
 
     def _create_shutdown_task(self) -> None:
-        assert self._reactorless_loop
-        coro = self._shutdown_graceful_reactorless()
-        try:
-            self._reactorless_loop.create_task(coro)
-        except RuntimeError:
-            coro.close()
+        pass
 
     async def _shutdown_graceful_reactorless(self) -> None:
         await self.stop()
         if not self._stop_after_crawl:
-            # wait until crawl tasks finish and cancel the future
             await self.join()
             if self._reactorless_main_task and not self._reactorless_main_task.done():
                 self._reactorless_main_task.cancel()
 
     def _signal_kill_reactorless(self, signum: int, _: Any) -> None:
-        install_shutdown_handlers(signal.SIG_IGN)
-        self._log_kill(signum)
-        if (loop := self._reactorless_loop) is None:
-            return
-        if (task := self._reactorless_main_task) is not None:
-            loop.call_soon_threadsafe(task.cancel)
+        pass
 
     def _start_twisted(
         self, stop_after_crawl: bool, install_signal_handlers: bool

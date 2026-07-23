@@ -32,7 +32,6 @@ def is_reactorless() -> bool:
 
 
 class ReactorImportHook(MetaPathFinder):
-    """Hook that prevents importing :mod:`twisted.internet.reactor`."""
 
     def find_spec(
         self,
